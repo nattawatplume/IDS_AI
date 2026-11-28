@@ -147,7 +147,7 @@ def layer_of(det) -> str:
 class Rows:
     """The fused train rows sorted by `(symbol, t_end_us)`, with per-layer p-values."""
 
-    def __init__(self, st: Stack):
+    def __init__(self, st: Stack, with_features: bool = True):
         df = st.fused.sort(["symbol", "t_end_us"])
         sym = df["symbol"].to_numpy()
         names, first = np.unique(sym, return_index=True)
@@ -173,8 +173,10 @@ class Rows:
             j = LAYERS.index("iforest")
             nlp[:, j] = np.maximum(0.0, nlp[:, j] - st.ai.shift)
         self.nlp = nlp
-        self.feat = np.column_stack([df[c].to_numpy() for c in FEATURES]).astype(np.float64)
-        self.dir = df[DIR_COL].to_numpy().astype(np.float64)
+        self.feat = self.dir = None  # `with_features=False`: a re-fuse of the same rows
+        if with_features:
+            self.feat = np.column_stack([df[c].to_numpy() for c in FEATURES]).astype(np.float64)
+            self.dir = df[DIR_COL].to_numpy().astype(np.float64)
 
     def peak(self, symbol: str, lo_us: int, hi_us: int) -> int | None:
         """Row of the highest F with `t_end_us` in `[lo, hi]` (earliest on ties)."""
@@ -259,19 +261,22 @@ def profile(rows: Rows, recs: list[dict], tau: float) -> dict:
     }
 
 
-def auc_table(rows: Rows, a: list[int], b: list[int]) -> dict:
+def auc_n(a, b, flag_at: float = AUC_FLAG) -> dict:
+    """`{auc, n_a, n_b, flag}`: `rank_auc(a, b)`, the finite counts and |AUC - 0.5| >= `flag_at`."""
+    a = np.asarray(a, dtype=np.float64)
+    b = np.asarray(b, dtype=np.float64)
+    auc = rank_auc(a, b)
+    return {
+        "auc": auc,
+        "n_a": int(np.isfinite(a).sum()),
+        "n_b": int(np.isfinite(b).sum()),
+        "flag": bool(math.isfinite(auc) and abs(auc - 0.5) >= flag_at),
+    }
+
+
+def auc_table(rows: Rows, a: list[int], b: list[int], flag_at: float = AUC_FLAG) -> dict:
     """Per feature: AUC of rows `a` vs rows `b` (> 0.5: `a` tends higher)."""
-    out = {}
-    for k, c in enumerate(FEATURES):
-        va, vb = rows.feat[a, k], rows.feat[b, k]
-        auc = rank_auc(va, vb)
-        out[c] = {
-            "auc": auc,
-            "n_a": int(np.isfinite(va).sum()),
-            "n_b": int(np.isfinite(vb).sum()),
-            "flag": bool(math.isfinite(auc) and abs(auc - 0.5) >= AUC_FLAG),
-        }
-    return out
+    return {c: auc_n(rows.feat[a, k], rows.feat[b, k], flag_at) for k, c in enumerate(FEATURES)}
 
 
 def unique_rows(xs) -> tuple[list[int], int]:

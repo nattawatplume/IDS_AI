@@ -127,28 +127,64 @@ class Stack:
     fused: pl.DataFrame  # train rows: symbol, t_end_us, `keep` columns, scores, p__*, F, ...
 
 
-def fit_stack(cfg, store: Store, budget: float, seed: int, keep: tuple[str, ...] = ()) -> Stack:
+def fit_stack(
+    cfg,
+    store: Store,
+    budget: float,
+    seed: int,
+    keep: tuple[str, ...] = (),
+    *,
+    work_cfg=None,
+    dets: list | None = None,
+    extra: tuple = (),
+    ai: AiFusion | None = None,
+    naming: list | None = None,
+) -> Stack:
     """Split, fit the iforest on train-normal, calibrate the Chief on cal-normal, tau at `budget`,
-    then score and fuse every train row (events + normal), keeping the feature columns `keep`."""
+    then score and fuse every train row (events + normal), keeping the feature columns `keep`.
+
+    Defaults are the live stack of `cfg` (`cfg.detectors`, `AiFusion.from_cfg`, no naming rules).
+    `work_cfg` replaces the context's config after the split (as `_exp_m8_stealth` does: the run
+    metadata keeps `cfg`'s hash), `dets` / `ai` / `naming` set the Chief, and `extra` detectors are
+    scored on cal and train too (for later re-fuses, `refit`) but stay out of this Chief."""
     ctx = _Ctx(cfg, store, seed)
+    if work_cfg is not None:
+        ctx.cfg = work_cfg
     sp = ctx.split
     print(f"split {sp.counts()}", flush=True)
-    dets = [d for ds in ctx.build(cfg.detectors).values() for d in ds]
+    if dets is None:
+        dets = [d for ds in ctx.build(cfg.detectors).values() for d in ds]
     mv, info = ctx.fit(dets, sp.train_normal)
     print(f"fit {sorted(mv)} on {info.get('train_rows')} rows", flush=True)
-    cal = ctx.clean(sp.cal_normal, dets)
-    train = ctx.real_parts(sp.train_events, sp.train_normal, dets, keep=keep)
+    every = list(dict.fromkeys([*dets, *(naming or []), *extra]))
+    cal = ctx.clean(sp.cal_normal, every)
+    train = ctx.real_parts(sp.train_events, sp.train_normal, every, keep=keep)
     print(f"scored cal {cal.frame.height} rows, train {train.frame.height} rows", flush=True)
 
-    ai = AiFusion.from_cfg(cfg.chief)
-    chief = Chief(dets, cfg.chief, ctx.config_hash, mv, ai=ai)
+    ai = ai if ai is not None else AiFusion.from_cfg(cfg.chief)
+    chief, tau, fused = calibrate_fuse(ctx, dets, mv, ai, naming, cal, train, budget, keep)
+    return Stack(ctx, dets, ai, chief, tau, cal, train, fused)
+
+
+def calibrate_fuse(ctx, dets, mv, ai, naming, cal, train, budget: float, keep=()):
+    """`(chief, tau, fused)`: a Chief on `dets` (+ `naming`) calibrated on `cal`, tau at `budget`
+    on the fused cal rows, and the fused `train` rows with the `keep` columns."""
+    chief = Chief(dets, ctx.cfg.chief, ctx.config_hash, mv, ai=ai, naming=naming)
     cols = ["symbol", "t_end_us", *[f"score__{d.name}" for d in chief.score_detectors]]
     chief.calibrate(cal.frame.select(cols))
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message=SATURATION_WARNING, category=RuntimeWarning)
         tau = chief.fit_threshold(chief.fuse(cal.frame.select(cols)), budget)
     fused = chief.fuse(train.frame.select(*cols, *keep))
-    return Stack(ctx, dets, ai, chief, tau, cal, train, fused)
+    return chief, tau, fused
+
+
+def refit(st: Stack, dets: list, naming: list | None, budget: float, keep=()):
+    """`calibrate_fuse` of another detector set on the stack's scored cal and train rows (same
+    fitted models, its own calibration and tau)."""
+    return calibrate_fuse(
+        st.ctx, dets, st.chief.model_versions, st.ai, naming, st.cal, st.train, budget, keep
+    )
 
 
 def run(cfg, store: Store, budget: float, seed: int) -> dict:
