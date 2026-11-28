@@ -19,8 +19,9 @@ Sets (train):
 - FA102_gone_v: the FA102 episodes that no variant-v episode on a train-normal day overlaps.
 
 Lost reason per pump (F_v = highest variant-v F in the label's match window):
-- (a) F_v < tau_base: without rule 100102 rev 1 nothing in the window reaches even the base tau
-  (100102 was the only layer that carried it over tau);
+- (a) F_v < tau_base: with variant v's layers (without rule 100102 rev 1; for stealth_act F_v
+  includes rev 3) nothing in the window reaches even the base tau (100102 rev 1 was the only
+  layer that carried it over tau);
 - (b) tau_base <= F_v < tau_v: the other layers still clear the base tau, the refit tau rose;
 - (c) other (F_v >= tau_v, or no rows in the window).
 
@@ -103,6 +104,20 @@ def split_lost(det: list, matched_v: dict) -> tuple[list, list]:
     lost = [lid for lid in det if matched_v.get(lid) is None]
     kept = [lid for lid in det if matched_v.get(lid) is not None]
     return lost, kept
+
+
+def fa102_indices(recs: list[dict], sid: str = SID) -> list[int]:
+    """Indices of the FA records whose peak-row smallest p is rule `sid` (`min_p_detector`)."""
+    return [k for k, r in enumerate(recs) if r.get("min_p_detector") == f"rules:{sid}"]
+
+
+def gone_indices(ix: list[int], recs: list[dict], alerts: list) -> list[int]:
+    """Of `recs[k]` for k in `ix`, those whose `(symbol, window)` no alert in `alerts` (objects
+    with `.symbol` and `.window`) overlaps."""
+    win: dict[str, list] = {}
+    for al in alerts:
+        win.setdefault(al.symbol, []).append(al.window)
+    return [k for k in ix if not overlaps(win, recs[k]["symbol"], *recs[k]["window"])]
 
 
 def lost_reason(f_v: float | None, tau_base: float, tau_v: float) -> str:
@@ -225,7 +240,7 @@ def run(cfg, store, budget: float, seed: int) -> dict:
     # base FA and FA102
     fa_on = unmatched_onsets(normal, labels, b_s, a_s)
     fa_alerts = _unmatched(normal, fa_on)
-    fa_recs, fa102_ix, rule_min_p = [], [], Counter()
+    fa_recs, rule_min_p = [], Counter()
     for al in fa_alerts:
         f0, f1 = al.window
         pk = rows.peak(al.symbol, f0, f1)
@@ -243,8 +258,7 @@ def run(cfg, store, budget: float, seed: int) -> dict:
         fa_recs.append(rec)
         if d is not None and d.startswith("rules:"):
             rule_min_p[d.split(":", 1)[1]] += 1
-        if d == f"rules:{SID}":
-            fa102_ix.append(len(fa_recs) - 1)
+    fa102_ix = fa102_indices(fa_recs)
     fa102 = [fa_recs[k] for k in fa102_ix]
 
     # DET_base
@@ -304,12 +318,7 @@ def run(cfg, store, budget: float, seed: int) -> dict:
             if r_v["lost"]:
                 r_v["reason"] = lost_reason(f_v, tau, tau_v)
             per_pump.append(r_v)
-        win: dict[str, list] = {}
-        for al in normal_v:
-            win.setdefault(al.symbol, []).append(al.window)
-        gone = [
-            k for k in fa102_ix if not overlaps(win, fa_recs[k]["symbol"], *fa_recs[k]["window"])
-        ]
+        gone = gone_indices(fa102_ix, fa_recs, normal_v)
         fa_on_v = unmatched_onsets(normal_v, labels, b_s, a_s)
         out_v[v] = {
             "tau": tau_v,
@@ -329,7 +338,10 @@ def run(cfg, store, budget: float, seed: int) -> dict:
         }
         del rows_v, every_v, normal_v, fired_v, chief_v
         gc.collect()
-        print(f"{v}: tau {tau_v:.3f}, lost {len(lost)}/{len(det)} in {time.time() - t0:.0f} s")
+        print(
+            f"{v}: tau {tau_v:.3f}, lost {len(lost)}/{len(det)} in {time.time() - t0:.0f} s",
+            flush=True,
+        )
 
     base = {"fa_recs": fa_recs, "fa102": fa102, "det_recs": det_recs, "rule_min_p": rule_min_p}
     return summarize(st, rows, tau, budget, seed, inputs, base, out_v)

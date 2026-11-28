@@ -38,6 +38,37 @@ def test_lost_reason():
     assert ds.lost_reason(2.9, 3.0, 2.8) == "c"
 
 
+def test_fa102_indices():
+    recs = [
+        {"min_p_detector": "rules:100102"},
+        {"min_p_detector": "rules:100601"},
+        {"min_p_detector": "robust_z"},
+        {"min_p_detector": None},
+        {"min_p_detector": "rules:100102"},
+        {},
+    ]
+    assert ds.fa102_indices(recs) == [0, 4]
+    assert ds.fa102_indices(recs, "100601") == [1]
+    assert ds.fa102_indices([]) == []
+
+
+def test_gone_indices():
+    recs = [
+        {"symbol": "AAA", "window": (10, 20)},
+        {"symbol": "AAA", "window": (30, 40)},
+        {"symbol": "BBB", "window": (10, 20)},
+        {"symbol": "CCC", "window": (5, 6)},
+    ]
+    al = [
+        SimpleNamespace(symbol="AAA", window=(20, 25)),  # touches rec 0 at its end (inclusive)
+        SimpleNamespace(symbol="BBB", window=(21, 29)),  # after rec 2: no overlap
+        SimpleNamespace(symbol="CCC", window=(0, 100)),  # covers rec 3
+    ]
+    assert ds.gone_indices([0, 1, 2, 3], recs, al) == [1, 2]
+    assert ds.gone_indices([1, 3], recs, al) == [1]  # only the given indices
+    assert ds.gone_indices([0, 2], recs, []) == [0, 2]  # no variant episode: all gone
+
+
 def test_auc_n_counts_and_flag():
     x = fa.auc_n([3, 4, 5, np.nan], [0, 1, 2], flag_at=ds.AUC_FLAG)
     assert x == {"auc": 1.0, "n_a": 3, "n_b": 3, "flag": True}
