@@ -30,8 +30,22 @@ def open_store(cfg_path):
 
 
 def test_user_add_list_role_disable_enable(cfg_path, monkeypatch, capsys):
-    assert run(cfg_path, "user", "add", "alice", "--role", "viewer", "--display-name", "Alice",
-               "--password-stdin", stdin=PW + "\n", monkeypatch=monkeypatch) == 0
+    assert (
+        run(
+            cfg_path,
+            "user",
+            "add",
+            "alice",
+            "--role",
+            "viewer",
+            "--display-name",
+            "Alice",
+            "--password-stdin",
+            stdin=PW + "\n",
+            monkeypatch=monkeypatch,
+        )
+        == 0
+    )
     assert run(cfg_path, "user", "role", "alice", "analyst") == 0
     assert run(cfg_path, "user", "disable", "alice") == 0
     capsys.readouterr()
@@ -43,13 +57,30 @@ def test_user_add_list_role_disable_enable(cfg_path, monkeypatch, capsys):
     assert run(cfg_path, "user", "list") == 0
     out = capsys.readouterr().out
     assert "alice" in out and "disabled" not in out and "scrypt$" not in out
-    assert run(cfg_path, "user", "passwd", "alice", "--password-stdin",
-               stdin="another long password\n", monkeypatch=monkeypatch) == 0
+    assert (
+        run(
+            cfg_path,
+            "user",
+            "passwd",
+            "alice",
+            "--password-stdin",
+            stdin="another long password\n",
+            monkeypatch=monkeypatch,
+        )
+        == 0
+    )
 
 
 def test_user_add_rejects_bad_username(cfg_path, monkeypatch, capsys):
-    code = run(cfg_path, "user", "add", " Alice ", "--password-stdin",
-               stdin=PW + "\n", monkeypatch=monkeypatch)
+    code = run(
+        cfg_path,
+        "user",
+        "add",
+        " Alice ",
+        "--password-stdin",
+        stdin=PW + "\n",
+        monkeypatch=monkeypatch,
+    )
     assert code == 1
     assert "ชื่อผู้ใช้" in capsys.readouterr().err
     with open_store(cfg_path) as st:
@@ -57,12 +88,42 @@ def test_user_add_rejects_bad_username(cfg_path, monkeypatch, capsys):
 
 
 def test_user_add_rejects_short_password_and_duplicate(cfg_path, monkeypatch, capsys):
-    assert run(cfg_path, "user", "add", "bob", "--password-stdin",
-               stdin="short\n", monkeypatch=monkeypatch) == 1
-    assert run(cfg_path, "user", "add", "bob", "--password-stdin",
-               stdin=PW + "\n", monkeypatch=monkeypatch) == 0
-    assert run(cfg_path, "user", "add", "bob", "--password-stdin",
-               stdin=PW + "\n", monkeypatch=monkeypatch) == 1
+    assert (
+        run(
+            cfg_path,
+            "user",
+            "add",
+            "bob",
+            "--password-stdin",
+            stdin="short\n",
+            monkeypatch=monkeypatch,
+        )
+        == 1
+    )
+    assert (
+        run(
+            cfg_path,
+            "user",
+            "add",
+            "bob",
+            "--password-stdin",
+            stdin=PW + "\n",
+            monkeypatch=monkeypatch,
+        )
+        == 0
+    )
+    assert (
+        run(
+            cfg_path,
+            "user",
+            "add",
+            "bob",
+            "--password-stdin",
+            stdin=PW + "\n",
+            monkeypatch=monkeypatch,
+        )
+        == 1
+    )
 
 
 def test_unknown_user_gives_an_error(cfg_path, capsys):
@@ -88,17 +149,35 @@ def test_password_never_accepted_as_argument():
 
 
 def test_user_commands_write_audit_as_cli(cfg_path, monkeypatch):
-    run(cfg_path, "user", "add", "dave", "--password-stdin",
-        stdin=PW + "\n", monkeypatch=monkeypatch)
+    run(
+        cfg_path,
+        "user",
+        "add",
+        "dave",
+        "--password-stdin",
+        stdin=PW + "\n",
+        monkeypatch=monkeypatch,
+    )
     run(cfg_path, "user", "role", "dave", "admin")
     run(cfg_path, "user", "disable", "dave")
     run(cfg_path, "user", "enable", "dave")
-    run(cfg_path, "user", "passwd", "dave", "--password-stdin",
-        stdin="a brand new password\n", monkeypatch=monkeypatch)
+    run(
+        cfg_path,
+        "user",
+        "passwd",
+        "dave",
+        "--password-stdin",
+        stdin="a brand new password\n",
+        monkeypatch=monkeypatch,
+    )
     with open_store(cfg_path) as st:
         rows = sorted(st.list_audit(), key=lambda r: r["ts_us"])
     assert [r["action"] for r in rows] == [
-        "user_add", "user_role", "user_disable", "user_enable", "user_passwd"
+        "user_add",
+        "user_role",
+        "user_disable",
+        "user_enable",
+        "user_passwd",
     ]
     assert {r["username"] for r in rows} == {"cli"} and {r["target"] for r in rows} == {"dave"}
 
@@ -182,8 +261,18 @@ def test_user_list_shows_created_and_last_seen(cfg_path, monkeypatch, capsys):
 
 @pytest.mark.parametrize("name", ["cli", "local"])
 def test_user_add_rejects_reserved_names(cfg_path, monkeypatch, capsys, name):
-    assert run(cfg_path, "user", "add", name, "--password-stdin",
-               stdin=PW + "\n", monkeypatch=monkeypatch) == 1
+    assert (
+        run(
+            cfg_path,
+            "user",
+            "add",
+            name,
+            "--password-stdin",
+            stdin=PW + "\n",
+            monkeypatch=monkeypatch,
+        )
+        == 1
+    )
     assert "สงวน" in capsys.readouterr().err
     with open_store(cfg_path) as st:
         assert st.list_users() == []

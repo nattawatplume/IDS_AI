@@ -539,9 +539,7 @@ def test_login_waiter_cap(aenv, monkeypatch):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
             tasks = [
-                asyncio.create_task(
-                    c.post("/api/auth/login", json={"username": u, "password": p})
-                )
+                asyncio.create_task(c.post("/api/auth/login", json={"username": u, "password": p}))
                 for u, p in creds
             ]
             try:

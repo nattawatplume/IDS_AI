@@ -152,8 +152,16 @@ def test_secure_cookies_flag(cfg_path, monkeypatch):
 
     monkeypatch.setattr(cli, "prepare_replay", fake_prepare)
     monkeypatch.setattr(cli, "run_server", fake_run)
-    argv = ["--config", str(cfg_path), "serve", "--auth", "--host", "0.0.0.0",
-            "--public-host", PUBLIC]
+    argv = [
+        "--config",
+        str(cfg_path),
+        "serve",
+        "--auth",
+        "--host",
+        "0.0.0.0",
+        "--public-host",
+        PUBLIC,
+    ]
     assert cli.main([*argv, "--secure-cookies"]) == 0
     assert captured["cfg"].auth.cookie_secure is True
     r = captured["login"]
@@ -286,9 +294,17 @@ def test_loop_restarts_after_inject(replay_env):
     def inject_first(n, rp):
         if n == 1:
             sc = Scenario(
-                family="pump_burst", technique_id="MM-T001", sub_technique="MM-T001.001",
-                t_start_us=START + 10 * S, duration_s=30.0, impact=0.1, vol_mult=10.0,
-                rush_size=3, dump_tau_s=60.0, seed=3, region="test",
+                family="pump_burst",
+                technique_id="MM-T001",
+                sub_technique="MM-T001.001",
+                t_start_us=START + 10 * S,
+                duration_s=30.0,
+                impact=0.1,
+                vol_mult=10.0,
+                rush_size=3,
+                dump_tau_s=60.0,
+                seed=3,
+                region="test",
             )
             rp.inject(sc, 1.0, "replay")
             state.injected.append({"scenario": "x"})
