@@ -1711,28 +1711,31 @@ async def stalled_events(sensor, stall_s: float, after_s: float = 1.0):
 
 
 def stalled_run(url: str, stall_s: float, grace_s: int = 1, **kw):
-    """Through a real BarBuilder: (trade ids, ticks, gaps, trades counted late, sensor)."""
+    """Through a real BarBuilder: (trade ids, ticks, gaps, late, sensor). `late` lists, per trade a
+    builder counted late, `(gaps seen before it, trade)`."""
 
     async def main():
         sensor = LiveTradeSensor([SYM], url, start_hold_s=0, **kw)
         builder = None
-        late = 0
+        late = []
         got, ticks, gaps = [], [], []
         async for kind, v in stalled_events(sensor, stall_s):
             if kind == "preroll_done":
                 builder = BarBuilder(SYM, grace_s, start_us=v)
             elif kind == "gap":
                 gaps.append(v)
-                late += builder.late
                 builder = BarBuilder(SYM, grace_s, start_us=v[1] // S * S)
             elif kind == "tick":
                 ticks.append(v)
                 builder.on_tick(v)
             else:
                 got.append(v.trade_id)
+                before = builder.late
                 builder.on_trade(v)
+                if builder.late > before:
+                    late.append((len(gaps), v))
         await sensor.aclose()
-        return got, ticks, gaps, late + builder.late, sensor
+        return got, ticks, gaps, late, sensor
 
     return run(main())
 
@@ -1740,7 +1743,7 @@ def stalled_run(url: str, stall_s: float, grace_s: int = 1, **kw):
 def test_a_stall_during_a_wait_for_a_message_makes_no_trade_late():
     with exchange_thread() as url:
         got, ticks, gaps, late, sensor = stalled_run(url, 2.5)
-    assert late == 0 and gaps == [] and sensor.gaps == 0
+    assert late == [] and gaps == [] and sensor.gaps == 0
     assert len(got) > 2.5 * 200  # the backlog did come
     assert got == list(range(got[0], got[0] + len(got)))
     assert ticks == list(range(ticks[0], ticks[-1] + 1, S))
@@ -1753,7 +1756,7 @@ def test_a_stall_longer_than_the_skew_window_makes_no_false_gap(monkeypatch):
     monkeypatch.setattr(live, "SKEW_SAMPLES", 50)
     with exchange_thread() as url:
         got, ticks, gaps, late, sensor = stalled_run(url, 3)
-    assert gaps == [] and sensor.gaps == 0 and late == 0
+    assert gaps == [] and sensor.gaps == 0 and late == []
     assert sensor.clock_skew_ms == pytest.approx(0, abs=500)
     assert got == list(range(got[0], got[0] + len(got)))
     assert ticks == list(range(ticks[0], ticks[-1] + 1, S))
@@ -1796,13 +1799,21 @@ def test_a_stall_leaves_a_pipeline_undisturbed(store, monkeypatch):
 
 
 def test_a_stall_that_costs_the_connection_is_reported_as_a_gap(monkeypatch):
-    """The exchange gives up on a client that answers no ping: what it sent after that is lost."""
+    """The exchange gives up on a client that answers no ping: what it sent after that is lost.
+
+    The backlog read before the loss turns no trade late. The new connection's first trades may:
+    the exchange stamps them as the handshake ends, the sensor reads the clock for the gap's end a
+    moment later, and when a second starts in between they are older than the new origin
+    (`to // S * S`). Counted late, never mixed in; they are the only ones allowed. The stall starts
+    at a tick, so a whole-second stall reconnects a few ms after a second starts, right at that
+    edge: half a second more keeps the reconnect clear of it."""
     monkeypatch.setattr(live, "GAP_RESTART_S", 2)
     with exchange_thread(ping_interval=0.2, ping_timeout=0.2) as url:
-        got, ticks, gaps, late, sensor = stalled_run(url, 3, sleep=Sleeps())
-    assert sensor.reconnects == 1 and late == 0
+        got, ticks, gaps, late, sensor = stalled_run(url, 3.5, sleep=Sleeps())
+    assert sensor.reconnects == 1
     assert len(gaps) == 1 and sensor.gaps == 1
     frm, to = gaps[0]
+    assert all(n == 1 and frm < t.ts_us < to // S * S for n, t in late), late
     assert to - frm > 2 * S
     assert sorted(got) == got and got[-1] - got[0] + 1 > len(got)  # the trades lost
     assert not [t for t in ticks if frm < t <= to]
@@ -1812,7 +1823,7 @@ def test_a_stall_in_a_quiet_market_ends_with_the_first_idle_wait():
     """Nothing to catch up on, so ticks must go back to the clock rather than wait for a trade."""
     with exchange_thread(last=3) as url:
         _, ticks, gaps, late, sensor = stalled_run(url, 1.5)
-    assert gaps == [] and sensor.gaps == 0 and late == 0
+    assert gaps == [] and sensor.gaps == 0 and late == []
     assert ticks == list(range(ticks[0], ticks[-1] + 1, S))
     assert ticks[-1] >= time.time_ns() // 1000 - 2 * S
 

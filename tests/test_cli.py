@@ -37,7 +37,15 @@ PUMP = date(2025, 3, 20)  # the demo label's day
 PUMP_T0 = day_us(PUMP) + 12 * 3600 * S
 FAKE_RANGE = (PUMP - timedelta(days=30), PUMP + timedelta(days=30))
 COMMANDS = (
-    "labels", "download", "train", "eval", "report", "demo-pack", "serve", "live-prep", "live-check"
+    "labels",
+    "download",
+    "train",
+    "eval",
+    "report",
+    "demo-pack",
+    "serve",
+    "live-prep",
+    "live-check",
 )
 
 
@@ -195,7 +203,8 @@ class StubStore:
 
 @pytest.mark.parametrize(
     # lags are whole minutes (bucket start - label): 120 s is the first failing value
-    ("lag_s", "code"), [(0, 0), (60, 0), (-60, 0), (120, 1), (-120, 1), (3600, 1), (-600, 1)]
+    ("lag_s", "code"),
+    [(0, 0), (60, 0), (-60, 0), (120, 1), (-120, 1), (3600, 1), (-600, 1)],
 )
 def test_align_exit_code_follows_the_median_lag(lag_s, code, capsys):
     labels = label_rows(("sapienza", SYM, PUMP_T0))
@@ -994,8 +1003,14 @@ class LiveFake:
                     for i in range(3):
                         t = now + i
                         body = {
-                            "e": "trade", "E": t, "s": "SOLUSDT", "t": i, "p": "2.5", "q": "4",
-                            "T": t, "m": False,
+                            "e": "trade",
+                            "E": t,
+                            "s": "SOLUSDT",
+                            "t": i,
+                            "p": "2.5",
+                            "q": "4",
+                            "T": t,
+                            "m": False,
                         }
                         await ws.send(json.dumps({"stream": "solusdt@trade", "data": body}))
                 try:

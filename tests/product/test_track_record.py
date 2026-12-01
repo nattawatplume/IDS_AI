@@ -541,7 +541,7 @@ def test_track_prices_never_use_exponent_notation(tmp_path):
     js = text("app.js")
     fn = js[js.index("function fmtPrice(x)") :].split("\n}\n")[0]
     assert "toPrecision" not in fn and "toExponential" not in fn
-    assert 'maximumSignificantDigits: 4' in fn and "toFixed(8)" in fn
+    assert "maximumSignificantDigits: 4" in fn and "toFixed(8)" in fn
     _run_dom(tmp_path, "true", FMT_PRICE_BODY)
 
 
