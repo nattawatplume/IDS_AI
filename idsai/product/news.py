@@ -7,8 +7,10 @@ reason for the alert.
 
 The token goes in the query string of every request, so it must never reach a log line, an
 exception text or an API answer: every failure is caught here and logged with the currency and the
-HTTP status only, and `RedactFilter` (from the Telegram module) scrubs it from the `httpx` /
-`httpcore` request logs. Failures give an empty list; nothing here raises into a caller.
+HTTP status (or the exception type) only, and `RedactFilter` (from the Telegram module) scrubs it,
+raw and URL-encoded, from the `httpx` / `httpcore` request logs. A whole fetch is capped at
+`TIMEOUT_S`, so a server that trickles bytes cannot hold the fetch lock. Failures give an empty
+list; nothing here raises into a caller.
 
 Free-tier limits: answers are cached per currency for `CACHE_TTL_S` (failures for `FAIL_TTL_S`),
 one fetch runs at a time, fetches are at least `MIN_GAP_S` apart and at most `MAX_PER_HOUR` an hour,
@@ -31,7 +33,7 @@ from collections import deque
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -151,7 +153,8 @@ class NewsService:
         self._lock = asyncio.Lock()
         self._sent: deque[float] = deque()
         self._paused_until = 0.0
-        self._filter = install_redaction(token)  # httpx logs every request URL at INFO
+        # httpx logs every request URL at INFO, with the token as encoded in the query string
+        self._filters = [install_redaction(t) for t in {token, quote(token, safe="")}]
 
     @classmethod
     def from_env(cls, environ: Any = None) -> NewsService | None:
@@ -166,21 +169,25 @@ class NewsService:
         return not (self._sent and now - self._sent[-1] < MIN_GAP_S)
 
     async def headlines(self, symbol: str) -> list[dict[str, Any]]:
-        """Up to `MAX_ITEMS` recent headlines for the coin of `symbol`; [] on any failure."""
+        """Up to `MAX_ITEMS` recent headlines for the coin of `symbol`; [] on any failure.
+
+        A symbol with no known quote currency (`currency_of` gives None, so the API answers
+        `currency: null`) gives [] without a request.
+        """
         try:
             cur = currency_of(symbol)
             if cur is None:
                 return []
             hit = self._cache.get(cur)
             if hit is not None and hit[0] > self._clock():
-                return hit[1]
+                return list(hit[1])
             async with self._lock:
                 now = self._clock()
                 hit = self._cache.get(cur)
                 if hit is not None and hit[0] > now:
-                    return hit[1]
+                    return list(hit[1])
                 if not self._allowed(now):
-                    return hit[1] if hit is not None else []
+                    return list(hit[1]) if hit is not None else []
                 self._sent.append(now)
                 items = await self._fetch(cur)
                 ok = items is not None
@@ -188,7 +195,7 @@ class NewsService:
                     items = hit[1]  # keep showing what we had
                 ttl = CACHE_TTL_S if ok else FAIL_TTL_S
                 self._cache[cur] = (self._clock() + ttl, items or [])
-                return items or []
+                return list(items or [])
         except Exception:  # never into the API: the type only, the text may hold the URL
             log.warning("news: unexpected failure for %s", symbol[:32] if symbol else symbol)
             return []
@@ -202,8 +209,14 @@ class NewsService:
                 headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
                 follow_redirects=False,
             ) as http:
-                r = await http.get(API_URL, params=params)
-        except (httpx.HTTPError, OSError) as e:  # the text holds the URL with the token: drop it
+                # httpx's timeout is per phase; this caps the whole fetch under the lock
+                async with asyncio.timeout(TIMEOUT_S):
+                    r = await http.get(API_URL, params=params)
+        except (
+            httpx.HTTPError,
+            OSError,
+            TimeoutError,
+        ) as e:  # the text holds the URL with the token: drop it
             log.warning("news: fetch for %s failed (%s)", cur, type(e).__name__)
             return None
         if r.status_code == 429:

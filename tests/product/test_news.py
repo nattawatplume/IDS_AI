@@ -8,6 +8,8 @@ import json
 import logging
 import shutil
 import subprocess
+import time
+import urllib.parse
 
 import httpx
 import pytest
@@ -74,7 +76,8 @@ def make():
 
     yield _make
     for svc in made:
-        tg.remove_redaction(svc._filter)
+        for f in svc._filters:
+            tg.remove_redaction(f)
 
 
 def run(coro):
@@ -156,7 +159,8 @@ def test_off_without_the_token(monkeypatch):
     assert NewsService.from_env({news.TOKEN_ENV: "  "}) is None
     svc = NewsService.from_env({news.TOKEN_ENV: TOKEN})
     assert isinstance(svc, NewsService)
-    tg.remove_redaction(svc._filter)
+    for f in svc._filters:
+        tg.remove_redaction(f)
 
 
 def test_fetch_params_and_cache_hit(make):
@@ -251,6 +255,44 @@ def test_token_never_in_logs_or_errors(make, caplog):
     assert "news: fetch for PEPE failed" in caplog.text
 
 
+def test_url_encoded_token_is_redacted(caplog):
+    token = "tok/with+chars=0123456789"
+    svc = NewsService(token, transport=httpx.MockTransport(Fake()), clock=Clock())
+    try:
+        caplog.set_level(logging.DEBUG)
+        run(svc.headlines(SYM))
+        encoded = urllib.parse.quote(token, safe="")
+        assert "HTTP Request" in caplog.text
+        assert token not in caplog.text and encoded not in caplog.text
+    finally:
+        for f in svc._filters:
+            tg.remove_redaction(f)
+
+
+def test_headlines_returns_a_copy_of_the_cache(make):
+    svc, fake, _ = make()
+    first = run(svc.headlines(SYM))
+    first.clear()
+    assert run(svc.headlines(SYM)) == parse_posts(body(POST))
+    assert len(fake.urls) == 1
+
+
+def test_a_slow_server_is_cut_at_the_total_timeout(make, monkeypatch, caplog):
+    class Slow(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            await asyncio.sleep(5)  # trickles: no single httpx phase would time out
+            return httpx.Response(200, json=body(POST))
+
+    monkeypatch.setattr(news, "TIMEOUT_S", 0.1)
+    svc, _, _ = make()
+    svc._transport = Slow()
+    t0 = time.monotonic()
+    assert run(svc.headlines(SYM)) == []
+    assert time.monotonic() - t0 < 2
+    assert "news: fetch for PEPE failed (TimeoutError)" in caplog.text
+    assert TOKEN not in caplog.text
+
+
 def test_unexpected_error_is_contained(make, monkeypatch, caplog):
     svc, _, _ = make()
 
@@ -302,6 +344,35 @@ def test_api_when_on_and_the_fetch_fails(state, make):
     with TestClient(create_app(state)) as c:
         out = c.get(f"/api/symbols/{SYM}/news").json()
         assert out == {"enabled": True, "currency": "PEPE", "items": []}
+
+
+def test_api_unknown_symbol_when_on(state, make):
+    svc, fake, _ = make()
+    state.news = svc
+    with TestClient(create_app(state)) as c:
+        assert c.get("/api/symbols/NOPE/news").status_code == 404
+    assert fake.urls == []
+
+
+def test_api_needs_a_session_when_auth_is_on(tmp_path, make):
+    cfg = load_settings(
+        overrides={
+            "paths": {"data_dir": str(tmp_path / "d"), "app_db": str(tmp_path / "a.db")},
+            "auth": {"enabled": True},
+        }
+    )
+    store = Store(cfg.paths.data_dir, cfg.paths.app_db)
+    try:
+        svc, fake, _ = make()
+        st = AppState(cfg, store, "replay", None, None, symbols=[SYM], auth_enabled=True)
+        st.news = svc
+        with TestClient(create_app(st)) as c:
+            r = c.get(f"/api/symbols/{SYM}/news")
+            assert r.status_code == 401
+            assert TOKEN not in r.text
+        assert fake.urls == []
+    finally:
+        store.close()
 
 
 # ---- web: titles are text, links are http(s) only ----
