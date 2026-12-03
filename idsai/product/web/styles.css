@@ -1255,6 +1255,9 @@ td.when { white-space: nowrap; }
 .track-notes li { margin: 4px 0; }
 .history-note { margin: 8px 0 0; font-size: 12px; }
 .history-src { opacity: 0.8; }
+.news-list { list-style: none; margin: 8px 0; padding: 0; }
+.news-list li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.news-meta { margin-left: 4px; }
 @media (max-width: 1199px) {
   .track-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
