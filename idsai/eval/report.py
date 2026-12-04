@@ -28,8 +28,10 @@ Ablation: `paired_ablation` (budget 2) compares `all` with each subset on REAL (
 bootstrap) and SEMI-SYN (per-seed pairing, symbol-day clusters resampled with the same indices
 for both arms, `paired_ratio_bootstrap`).
 
-The retrain, AE-vs-baselines and ablation blocks each use only the records of the most recent
-`config_hash` feeding them, with a note counting the older-config records ignored.
+Each experiment's main table uses only the records of that experiment's most recent
+`config_hash`, and the retrain, AE-vs-baselines, ablation and M blocks each use only the records
+of the most recent `config_hash` feeding them; each says how many older-config records it
+ignored (`table_notes` in the JSON for the tables).
 
 False alerts: when every record of a cell carries `fa_by_day` (per symbol-day unmatched-episode
 counts, zero days included), FA and FA-hard get a 95 % CI: per symbol-day the mean over the
@@ -171,8 +173,9 @@ UNIT_EVENT, UNIT_SYMBOL_DAY = "event", "symbol-day"
 UNIT_LEGACY = "event (legacy, optimistic)"
 DROP_REASONS = ("out_of_period", "cal_period", "missing_day", "no_baseline")
 MIXED_CONFIG_NOTE = (
-    "ตาราง runs รวมผลจากหลาย config_hash แต่การตัดสิน champion/challenger ใช้เฉพาะ "
-    "config_hash ล่าสุด ค่าในตาราง retrain_drift จึงอาจไม่ตรงกับกราฟและบล็อกการตัดสิน"
+    "ตาราง runs มีผลจากหลาย config_hash: ตารางหลักของแต่ละ experiment และบล็อกการตัดสินใช้เฉพาะ "
+    "config_hash ล่าสุดของ run ที่ป้อนแต่ละส่วน (หมายเหตุใต้ตารางบอกจำนวน run ที่ไม่นับ) "
+    "ตัวเลขต่าง experiment จึงอาจมาจากคนละ config_hash"
 )
 NOTES_TH = [
     "หน้าต่างเวลาที่ทับซ้อนกันมี autocorrelation สูง จึงทำให้การรับประกันของ conformal p-value "
@@ -2157,9 +2160,10 @@ def _retrain_block(
     an OK record (`metrics` not null) and the events every such record shares. The decision is
     `compare` (paired event bootstrap); the series uses the cluster ratio estimator of the
     report tables (unit = event) on the same records and events. Only records of the most
-    recent `config_hash` feeding this block are used, while the tables pool every config_hash,
-    so the series equals the table cell only when no seed or event is dropped and the runs
-    share one config_hash (the report says so when they do not: `MIXED_CONFIG_NOTE`).
+    recent `config_hash` feeding this block are used, while the table keeps the most recent
+    `config_hash` of the whole `retrain_drift` experiment, so the series equals the table cell
+    only when no seed or event is dropped and both pick the same config_hash (the AE-only pair
+    may differ: `_retrain_decision` then says so).
     """
     recs, config_note = _latest_config(
         [
@@ -2441,8 +2445,16 @@ def build_report(
     grouped: dict[str, dict[str, dict[str, list[dict]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
+    by_exp: dict[str, list[dict]] = defaultdict(list)
     for r in runs:
-        grouped[r["experiment"]][r["variant"]][_budget_key(r["budget"])].append(r)
+        by_exp[r["experiment"]].append(r)
+    table_notes: dict[str, str] = {}
+    for exp, exp_recs in by_exp.items():  # each table keeps its experiment's latest config
+        kept, config_note = _latest_config(exp_recs)
+        if config_note:
+            table_notes[exp] = config_note
+        for r in kept:
+            grouped[exp][r["variant"]][_budget_key(r["budget"])].append(r)
     order = [e for e in EXPERIMENTS if e in grouped] + sorted(set(grouped) - set(EXPERIMENTS))
 
     sig = _uniq(runs, "signatures_sha")
@@ -2473,6 +2485,7 @@ def build_report(
         "git_sha": _uniq(runs, "git_sha"),
         "config_hash": _uniq(runs, "config_hash"),
         "experiments": experiments,
+        "table_notes": table_notes,
         "paired_bootstrap": paired,
         "paired_ablation": paired_ablation,
         "retrain_decision": retrain,
@@ -2522,6 +2535,8 @@ def build_report(
         lines += ["", f"## {exp}", "", cols, "|" + "---|" * 14]
         for v, by_b in experiments[exp].items():
             lines += [_row_md(v, b, c) for b, c in by_b.items()]
+        if exp in table_notes:
+            lines += ["", f"- {table_notes[exp]}"]
         if exp == ABLATION:
             lines += _paired_ablation_md(paired_ablation, cfg.eval.min_effect)
         if exp == M1:
