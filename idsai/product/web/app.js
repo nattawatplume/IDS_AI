@@ -3100,7 +3100,7 @@ async function showEval() {
     note.hidden = budget === MAIN_BUDGET;
     renderResultCards(plain, report, Number(budget));
     clear(tables);
-    for (const [exp, variants] of Object.entries(report.experiments)) tables.appendChild(experimentTable(exp, variants, budget));
+    for (const [exp, variants] of Object.entries(report.experiments)) tables.appendChild(experimentTable(exp, variants, budget, (report.table_notes || {})[exp]));
   };
   for (const b of budgets) {
     chips.appendChild(
@@ -3151,7 +3151,7 @@ async function showEval() {
       ),
       targets,
       report.paired_bootstrap ? pairedCard(report.paired_bootstrap) : null,
-      retrain ? retrainCard("Champion / challenger (full stack)", retrain) : null,
+      retrain ? retrainCard("Champion / challenger (full stack + AE)", retrain) : null,
       retrain && retrain.ai_only ? retrainCard("AE alone (diagnostic)", retrain.ai_only) : null,
       tables,
       notes.length
@@ -3176,7 +3176,8 @@ function ruleOfThreeText(metric, r3) {
   return `${metric} ${r3.hits} จาก ${r3.n} ${unit}: ช่วงจริงอาจ${reach}ราว ${Math.round(r3.bound * 100)}% (rule of three)`;
 }
 
-function experimentTable(exp, variants, budget) {
+// `note`: how many older-config runs this table ignored (table_notes of the report), shown as text
+function experimentTable(exp, variants, budget, note) {
   const rows = [];
   for (const [variant, cells] of Object.entries(variants)) {
     const cell = cells[budget];
@@ -3210,8 +3211,10 @@ function experimentTable(exp, variants, budget) {
     );
   }
   const card = el("div", { class: "committee-sec" }, el("h3", {}, exp));
+  const noteEl = () => (note ? el("p", { class: "muted small table-note" }, String(note)) : null);
   if (!rows.length) {
     card.appendChild(el("p", { class: "muted small" }, "ไม่มีผลที่งบนี้"));
+    if (note) card.appendChild(noteEl());
     return card;
   }
   card.appendChild(
@@ -3236,6 +3239,7 @@ function experimentTable(exp, variants, budget) {
       ),
     ),
   );
+  if (note) card.appendChild(noteEl());
   return card;
 }
 

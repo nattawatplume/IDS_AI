@@ -2553,6 +2553,7 @@ RESULTS_BODY = r"""
       semisyn: { pump_burst: every(cell(0.2955, 0.3, 1, "symbol-day", "SEMI-SYN")),
         pump_stealth: every(cell(0.351, 0.3, 1, "symbol-day", "SEMI-SYN")),
         wash_pingpong: every(cell(1, 0.3, 1, "symbol-day", "SEMI-SYN")) } },
+    table_notes: { semisyn: "ไม่นับ 60 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด cfg2)" },
     paired_bootstrap: { budget: 2, metric: "recall_any", notes: [], rows: [
       row("baseline.random", 0.639, [0.57, 0.7]), row("baseline.kk", -0.17, [-0.222, -0.121]),
       row("baseline.iforest", -0.158, [-0.208, -0.111]), row("baseline.pca", 0.075, [0.035, 0.122]),
@@ -2594,6 +2595,13 @@ RESULTS_BODY = r"""
   assert.ok(walk(det, prov).length > 0);
   assert.strictEqual(walk(box, prov).length, walk(det, prov).length);
 
+  // each experiment table carries its own older-config note (report.json table_notes), as text
+  const sec = (name) => walk(det, (n) => n.classList.contains("committee-sec")
+    && n.children[0] && n.children[0].tagName === "H3" && n.children[0].textContent === name)[0];
+  const tableNote = (name) => walk(sec(name), (n) => n.classList.contains("table-note"));
+  assert.deepStrictEqual(tableNote("semisyn").map((n) => n.textContent),
+    ["ไม่นับ 60 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด cfg2)"]);
+  assert.strictEqual(tableNote("real_t001").length, 0);
   // plain cards: one per target, the recall card wide, the rest compact
   const cards = () => walk(box, (n) => n.classList.contains("result-card"));
   const card = (id) => cards().find((c) => c.getAttribute("data-target") === id);

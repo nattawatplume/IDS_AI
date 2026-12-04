@@ -356,6 +356,20 @@ def test_main_table_uses_only_the_latest_config_hash(research, tmp_path):
     assert data["notes"][0] == MIXED_CONFIG_NOTE and "ล่าสุด" in MIXED_CONFIG_NOTE
 
 
+def test_table_note_when_the_latest_record_has_no_config_hash(research, tmp_path):
+    write(
+        research,
+        [
+            rec("ablation", "all", 2, 0, [1, 0], created_us=1),
+            rec("ablation", "all", 2, 1, [1, 0], config_hash=None, created_us=2),
+        ],
+    )
+    data, _ = _report(research, tmp_path)
+    note = data["table_notes"]["ablation"]
+    assert note.startswith("ไม่นับ 1 run ที่มี config_hash") and "None" not in note
+    assert data["experiments"]["ablation"]["all"]["2"]["n_seeds"] == 1
+
+
 def test_main_tables_without_older_configs_have_no_table_notes(research, tmp_path):
     write(research, [rec("ablation", "all", 2, s, [1, 0]) for s in (0, 1)])
     data, text = _report(research, tmp_path)

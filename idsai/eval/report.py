@@ -19,8 +19,9 @@ of each seed, None with fewer than two seeds. A cell where recall is 0 or 1 has 
 of one point, so `rule_of_three` adds the bound `3 / n` over the same independent clusters.
 
 Retrain decision: `retrain_drift` records at budget 2 on the accept split give the
-champion/challenger verdict (`idsai.ai.learning.compare`, a paired event bootstrap): full stack
-`v1` vs `v2` (what would be deployed), and the AE alone `v1:ai` vs `v2:ai` as a diagnostic.
+champion/challenger verdict (`idsai.ai.learning.compare`, a paired event bootstrap): the config's
+detectors plus the AE (`v1` vs `v2`, both AI layers refit on the drift range; not exactly the
+deployed set, which has no AE), and the AE alone `v1:ai` vs `v2:ai` as a diagnostic.
 Its `series` block (recall_any per version, same ratio estimator as the tables) feeds the
 dashboard's before/after chart.
 
@@ -510,6 +511,8 @@ def _latest_config(recs: list[dict]) -> tuple[list[dict], str | None]:
     n_old = len(recs) - len(kept)
     if not n_old:
         return kept, None
+    if latest is None:
+        return kept, f"ไม่นับ {n_old} run ที่มี config_hash (run ล่าสุดไม่มี config_hash จึงใช้เฉพาะ run ที่ไม่มี)"
     return kept, f"ไม่นับ {n_old} run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด {latest})"
 
 
@@ -2126,6 +2129,7 @@ def _m4_md(m4: dict[str, Any] | None, min_effect: float) -> list[str]:
 RETRAIN = "retrain_drift"
 RETRAIN_PAIRS = {"primary": ("v1", "v2"), "ai_only": ("v1:ai", "v2:ai")}
 AI_ONLY_LABEL = "AE alone (diagnostic)"
+PRIMARY_LABEL = "full stack + AE"  # cfg.detectors plus the AE (`_exp_retrain_drift`)
 NO_RETRAIN_TH = "ยังไม่มีผล retrain_drift"
 
 
@@ -2162,8 +2166,9 @@ def _retrain_block(
     report tables (unit = event) on the same records and events. Only records of the most
     recent `config_hash` feeding this block are used, while the table keeps the most recent
     `config_hash` of the whole `retrain_drift` experiment, so the series equals the table cell
-    only when no seed or event is dropped and both pick the same config_hash (the AE-only pair
-    may differ: `_retrain_decision` then says so).
+    only when no seed or event is dropped and both pick the same config_hash.
+    `_retrain_decision` only flags a config_hash mismatch between the primary and AE-only
+    blocks, not one between a block and the table.
     """
     recs, config_note = _latest_config(
         [
@@ -2244,10 +2249,10 @@ def _retrain_decision(runs: list[dict], n_boot: int, min_effect: float) -> dict[
     ai_only = _retrain_block(runs, *pairs["ai_only"], n_boot, min_effect)
     if primary is None:
         primary = _retrain_shell(*pairs["primary"], None)
-        primary["reason_th"] = f"{NO_RETRAIN_TH} ของ full stack ที่งบ {PAIRED_BUDGET:g}"
+        primary["reason_th"] = f"{NO_RETRAIN_TH} ของ {PRIMARY_LABEL} ที่งบ {PAIRED_BUDGET:g}"
     elif ai_only is not None and ai_only["config_hash"] != primary["config_hash"]:
         note = (
-            f"config_hash ไม่ตรงกัน: full stack ใช้ {primary['config_hash']} แต่ "
+            f"config_hash ไม่ตรงกัน: {PRIMARY_LABEL} ใช้ {primary['config_hash']} แต่ "
             f"{AI_ONLY_LABEL} ใช้ {ai_only['config_hash']} จึงเทียบสองบล็อกนี้กันตรง ๆ ไม่ได้"
         )
         primary["notes"].append(note)
@@ -2286,7 +2291,7 @@ def _retrain_md(rd: dict[str, Any] | None, min_effect: float) -> list[str]:
         "diff (challenger − champion) | 95% CI | ผล |",
         "|" + "---|" * 10,
     ]
-    blocks = [("full stack (deployed)", rd)]
+    blocks = [(PRIMARY_LABEL, rd)]
     if rd["ai_only"] is not None:
         blocks.append((AI_ONLY_LABEL, rd["ai_only"]))
     lines += [_retrain_row_md(label, b) for label, b in blocks]
