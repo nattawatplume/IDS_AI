@@ -19,8 +19,9 @@ of each seed, None with fewer than two seeds. A cell where recall is 0 or 1 has 
 of one point, so `rule_of_three` adds the bound `3 / n` over the same independent clusters.
 
 Retrain decision: `retrain_drift` records at budget 2 on the accept split give the
-champion/challenger verdict (`idsai.ai.learning.compare`, a paired event bootstrap): full stack
-`v1` vs `v2` (what would be deployed), and the AE alone `v1:ai` vs `v2:ai` as a diagnostic.
+champion/challenger verdict (`idsai.ai.learning.compare`, a paired event bootstrap): the config's
+detectors plus the AE (`v1` vs `v2`, both AI layers refit on the drift range; not exactly the
+deployed set, which has no AE), and the AE alone `v1:ai` vs `v2:ai` as a diagnostic.
 Its `series` block (recall_any per version, same ratio estimator as the tables) feeds the
 dashboard's before/after chart.
 
@@ -28,8 +29,10 @@ Ablation: `paired_ablation` (budget 2) compares `all` with each subset on REAL (
 bootstrap) and SEMI-SYN (per-seed pairing, symbol-day clusters resampled with the same indices
 for both arms, `paired_ratio_bootstrap`).
 
-The retrain, AE-vs-baselines and ablation blocks each use only the records of the most recent
-`config_hash` feeding them, with a note counting the older-config records ignored.
+Each experiment's main table uses only the records of that experiment's most recent
+`config_hash`, and the retrain, AE-vs-baselines, ablation and M blocks each use only the records
+of the most recent `config_hash` feeding them; each says how many older-config records it
+ignored (`table_notes` in the JSON for the tables).
 
 False alerts: when every record of a cell carries `fa_by_day` (per symbol-day unmatched-episode
 counts, zero days included), FA and FA-hard get a 95 % CI: per symbol-day the mean over the
@@ -171,8 +174,9 @@ UNIT_EVENT, UNIT_SYMBOL_DAY = "event", "symbol-day"
 UNIT_LEGACY = "event (legacy, optimistic)"
 DROP_REASONS = ("out_of_period", "cal_period", "missing_day", "no_baseline")
 MIXED_CONFIG_NOTE = (
-    "ตาราง runs รวมผลจากหลาย config_hash แต่การตัดสิน champion/challenger ใช้เฉพาะ "
-    "config_hash ล่าสุด ค่าในตาราง retrain_drift จึงอาจไม่ตรงกับกราฟและบล็อกการตัดสิน"
+    "ตาราง runs มีผลจากหลาย config_hash: ตารางหลักของแต่ละ experiment และบล็อกการตัดสินใช้เฉพาะ "
+    "config_hash ล่าสุดของ run ที่ป้อนแต่ละส่วน (หมายเหตุใต้ตารางบอกจำนวน run ที่ไม่นับ) "
+    "ตัวเลขต่าง experiment จึงอาจมาจากคนละ config_hash"
 )
 NOTES_TH = [
     "หน้าต่างเวลาที่ทับซ้อนกันมี autocorrelation สูง จึงทำให้การรับประกันของ conformal p-value "
@@ -507,6 +511,8 @@ def _latest_config(recs: list[dict]) -> tuple[list[dict], str | None]:
     n_old = len(recs) - len(kept)
     if not n_old:
         return kept, None
+    if latest is None:
+        return kept, f"ไม่นับ {n_old} run ที่มี config_hash (run ล่าสุดไม่มี config_hash จึงใช้เฉพาะ run ที่ไม่มี)"
     return kept, f"ไม่นับ {n_old} run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด {latest})"
 
 
@@ -2123,6 +2129,7 @@ def _m4_md(m4: dict[str, Any] | None, min_effect: float) -> list[str]:
 RETRAIN = "retrain_drift"
 RETRAIN_PAIRS = {"primary": ("v1", "v2"), "ai_only": ("v1:ai", "v2:ai")}
 AI_ONLY_LABEL = "AE alone (diagnostic)"
+PRIMARY_LABEL = "full stack + AE"  # cfg.detectors plus the AE (`_exp_retrain_drift`)
 NO_RETRAIN_TH = "ยังไม่มีผล retrain_drift"
 
 
@@ -2157,9 +2164,11 @@ def _retrain_block(
     an OK record (`metrics` not null) and the events every such record shares. The decision is
     `compare` (paired event bootstrap); the series uses the cluster ratio estimator of the
     report tables (unit = event) on the same records and events. Only records of the most
-    recent `config_hash` feeding this block are used, while the tables pool every config_hash,
-    so the series equals the table cell only when no seed or event is dropped and the runs
-    share one config_hash (the report says so when they do not: `MIXED_CONFIG_NOTE`).
+    recent `config_hash` feeding this block are used, while the table keeps the most recent
+    `config_hash` of the whole `retrain_drift` experiment, so the series equals the table cell
+    only when no seed or event is dropped and both pick the same config_hash.
+    `_retrain_decision` only flags a config_hash mismatch between the primary and AE-only
+    blocks, not one between a block and the table.
     """
     recs, config_note = _latest_config(
         [
@@ -2240,10 +2249,10 @@ def _retrain_decision(runs: list[dict], n_boot: int, min_effect: float) -> dict[
     ai_only = _retrain_block(runs, *pairs["ai_only"], n_boot, min_effect)
     if primary is None:
         primary = _retrain_shell(*pairs["primary"], None)
-        primary["reason_th"] = f"{NO_RETRAIN_TH} ของ full stack ที่งบ {PAIRED_BUDGET:g}"
+        primary["reason_th"] = f"{NO_RETRAIN_TH} ของ {PRIMARY_LABEL} ที่งบ {PAIRED_BUDGET:g}"
     elif ai_only is not None and ai_only["config_hash"] != primary["config_hash"]:
         note = (
-            f"config_hash ไม่ตรงกัน: full stack ใช้ {primary['config_hash']} แต่ "
+            f"config_hash ไม่ตรงกัน: {PRIMARY_LABEL} ใช้ {primary['config_hash']} แต่ "
             f"{AI_ONLY_LABEL} ใช้ {ai_only['config_hash']} จึงเทียบสองบล็อกนี้กันตรง ๆ ไม่ได้"
         )
         primary["notes"].append(note)
@@ -2282,7 +2291,7 @@ def _retrain_md(rd: dict[str, Any] | None, min_effect: float) -> list[str]:
         "diff (challenger − champion) | 95% CI | ผล |",
         "|" + "---|" * 10,
     ]
-    blocks = [("full stack (deployed)", rd)]
+    blocks = [(PRIMARY_LABEL, rd)]
     if rd["ai_only"] is not None:
         blocks.append((AI_ONLY_LABEL, rd["ai_only"]))
     lines += [_retrain_row_md(label, b) for label, b in blocks]
@@ -2441,8 +2450,16 @@ def build_report(
     grouped: dict[str, dict[str, dict[str, list[dict]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
+    by_exp: dict[str, list[dict]] = defaultdict(list)
     for r in runs:
-        grouped[r["experiment"]][r["variant"]][_budget_key(r["budget"])].append(r)
+        by_exp[r["experiment"]].append(r)
+    table_notes: dict[str, str] = {}
+    for exp, exp_recs in by_exp.items():  # each table keeps its experiment's latest config
+        kept, config_note = _latest_config(exp_recs)
+        if config_note:
+            table_notes[exp] = config_note
+        for r in kept:
+            grouped[exp][r["variant"]][_budget_key(r["budget"])].append(r)
     order = [e for e in EXPERIMENTS if e in grouped] + sorted(set(grouped) - set(EXPERIMENTS))
 
     sig = _uniq(runs, "signatures_sha")
@@ -2473,6 +2490,7 @@ def build_report(
         "git_sha": _uniq(runs, "git_sha"),
         "config_hash": _uniq(runs, "config_hash"),
         "experiments": experiments,
+        "table_notes": table_notes,
         "paired_bootstrap": paired,
         "paired_ablation": paired_ablation,
         "retrain_decision": retrain,
@@ -2522,6 +2540,8 @@ def build_report(
         lines += ["", f"## {exp}", "", cols, "|" + "---|" * 14]
         for v, by_b in experiments[exp].items():
             lines += [_row_md(v, b, c) for b, c in by_b.items()]
+        if exp in table_notes:
+            lines += ["", f"- {table_notes[exp]}"]
         if exp == ABLATION:
             lines += _paired_ablation_md(paired_ablation, cfg.eval.min_effect)
         if exp == M1:

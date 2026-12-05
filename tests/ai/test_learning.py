@@ -334,7 +334,7 @@ def test_report_retrain_without_shared_events(research, tmp_path):
     assert "ไม่มีเหตุการณ์" in rd["reason_th"]
     assert rd["series"]["v1"] == {"mean": None, "ci": None}
     assert any("0 จาก 80" in n for n in rd["notes"])
-    (row,) = [ln for ln in text.splitlines() if ln.startswith("| full stack (deployed) |")]
+    (row,) = [ln for ln in text.splitlines() if ln.startswith("| full stack + AE |")]
     assert not re.search(r"\bnan\b", row), row
     assert row.endswith("| ยังตัดสินไม่ได้ |")
 
@@ -370,7 +370,7 @@ def test_report_retrain_uses_only_the_latest_config_hash(research, tmp_path):
     assert ai["n_seeds"] == 3 and ai["config_hash"] == "old" and rd["config_hash"] == "cfg"
     assert not any(n.startswith("ไม่นับ") and "config_hash" in n for n in ai["notes"])
     mismatch = (
-        "config_hash ไม่ตรงกัน: full stack ใช้ cfg แต่ AE alone (diagnostic) ใช้ old "
+        "config_hash ไม่ตรงกัน: full stack + AE ใช้ cfg แต่ AE alone (diagnostic) ใช้ old "
         "จึงเทียบสองบล็อกนี้กันตรง ๆ ไม่ได้"
     )
     assert mismatch in rd["notes"] and mismatch in ai["notes"]
@@ -401,7 +401,7 @@ def test_report_retrain_says_it_cannot_decide_on_few_events(research, tmp_path):
     assert rd["n_events"] == n and rd["diff_mean"] == pytest.approx(1.0)
     assert rd["accept"] is None
     assert "ตัดสินไม่ได้" in rd["reason_th"] and f"เพียง {n} ครั้ง" in rd["reason_th"]
-    (row,) = [ln for ln in text.splitlines() if ln.startswith("| full stack (deployed) |")]
+    (row,) = [ln for ln in text.splitlines() if ln.startswith("| full stack + AE |")]
     assert row.endswith("| ยังตัดสินไม่ได้ |")
     assert rd["reason_th"] in text
 

@@ -313,6 +313,69 @@ def test_paired_block_without_older_configs_has_no_config_note(research, tmp_pat
     assert not any("config_hash" in n for n in data["paired_bootstrap"]["notes"])
 
 
+def test_main_table_uses_only_the_latest_config_hash(research, tmp_path):
+    t = 1_000
+    records = []
+    for seed in range(5):  # an older config: five seeds, a variant that no longer exists
+        for variant in ("all", "rules_only"):
+            t += 1
+            records.append(
+                rec(
+                    "ablation",
+                    variant,
+                    2,
+                    seed,
+                    [0, 0],
+                    config_hash="old",
+                    created_us=t,
+                    run_id=f"ablation|{variant}|b2|s{seed}|old",
+                )
+            )
+    for seed in range(3):
+        t += 1
+        records.append(rec("ablation", "all", 2, seed, [1, 1], created_us=t))
+    t += 1  # another experiment whose records all share one config: no note
+    records.append(rec("real_t001", "full", 2, 0, [1, 0], config_hash="old", created_us=t))
+    write(research, records)
+    data, text = _report(research, tmp_path)
+    abl = data["experiments"]["ablation"]
+    assert set(abl) == {"all"}  # rules_only only exists under the old config
+    assert abl["all"]["2"]["n_seeds"] == 3
+    assert abl["all"]["2"]["mean"]["recall_any"] == pytest.approx(1.0)
+    ignored = "ไม่นับ 10 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด cfg)"
+    assert data["table_notes"] == {"ablation": ignored}
+    lines = text.splitlines()
+    i = lines.index("## ablation")
+    j = lines.index(f"- {ignored}")
+    assert i < j and lines[j - 2].startswith("| all | 2 | REAL | 3 |")
+    assert data["experiments"]["real_t001"]["full"]["2"]["n_seeds"] == 1
+    k = lines.index("## real_t001")
+    nxt = next(n for n in range(k + 1, len(lines)) if lines[n].startswith("## "))
+    assert not any("config_hash เก่า" in ln for ln in lines[k:nxt])
+    # one report, several configs: the top warning says each table keeps its latest config
+    assert data["notes"][0] == MIXED_CONFIG_NOTE and "ล่าสุด" in MIXED_CONFIG_NOTE
+
+
+def test_table_note_when_the_latest_record_has_no_config_hash(research, tmp_path):
+    write(
+        research,
+        [
+            rec("ablation", "all", 2, 0, [1, 0], created_us=1),
+            rec("ablation", "all", 2, 1, [1, 0], config_hash=None, created_us=2),
+        ],
+    )
+    data, _ = _report(research, tmp_path)
+    note = data["table_notes"]["ablation"]
+    assert note.startswith("ไม่นับ 1 run ที่มี config_hash") and "None" not in note
+    assert data["experiments"]["ablation"]["all"]["2"]["n_seeds"] == 1
+
+
+def test_main_tables_without_older_configs_have_no_table_notes(research, tmp_path):
+    write(research, [rec("ablation", "all", 2, s, [1, 0]) for s in (0, 1)])
+    data, text = _report(research, tmp_path)
+    assert data["table_notes"] == {} and "config_hash เก่า" not in text
+
+
 def test_error_text_keeps_the_whole_thai_sentence():
     from idsai.eval.report import _error_th
 

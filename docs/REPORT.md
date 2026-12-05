@@ -5,13 +5,14 @@
 - ตารางในภาคผนวกคัดลอกตรงตัวจาก `data/report.md` ที่สร้างด้วย `uv run idsai report` (อ่านทุก run ใน `data/research.duckdb`) ตัวเลขผลการทดลองในบทอภิปรายมาจากตารางนั้นและ `data/report.json` ส่วนตัวเลขอื่นมาจาก: ผลวัด pump จริงช่วง train (`scripts/measure_pumps.py`, log `measure.log`), บันทึก inject เดโมของ Task 19 ใน `progress.md` (F 3.54 / 2.92, τ 3.87), log ของ eval (`eval_seed0.log`, `eval_seeds1to4.log`, `eval_seeds1to4b.log`) และ `live_check.log`
 - git_sha `b1e37136421e4e569a71723c6acc59c3867611ef` · config_hash `53e3b662ab96` · signatures_sha `0fe49a5924d7` (ไม่ได้ปรับ signature ตาม Ruling 46 L3) · split `7fb702a841c5` · รอบเติมข้อมูล (2026-11-19/20) รัน real_t001 และ semisyn ใหม่ที่ commit 9aecfee ด้วย `configs/eval_prev_live.yaml` (config_hash เดิม) ตัวเลขทุกค่าที่มีอยู่เดิมตรงกับรอบก่อนทุกตัว (เทียบ metrics 80 runs ต่างกัน 0 ค่า) รอบนี้เพิ่มเฉพาะ CI ของ FA, จำนวนวัน และตารางสับสน · 2026-11-20/21 เพิ่มการทดลอง m1_fusion (commit 59179d7, 300 runs) ตารางในภาคผนวกจึงขึ้นคำเตือนว่ามีหลาย git_sha · 2026-11-23/24 เพิ่มการทดลอง m3_attr (branch feat/m3, หัวข้อ 12) ภาคผนวกเติมหัวข้อ `m3_attr` และหัวรายงาน (จำนวน runs, git_sha) ตาม `data/report.md` ปัจจุบัน · หลังรวม branch feat/live-ai เข้า feat/m3 (2026-11-24) ภาคผนวกทั้งหมดคัดลอกจาก `data/report.md` ปัจจุบัน หัวข้อ `m4_sell` จึงเป็นรอบรันใหม่ (bear raid rev 2) ตามหัวข้อ 10
 - `uv run idsai eval` 6 การทดลอง (real_t001, semisyn, ablation, baselines, ref_supervised, retrain_drift) × seed 0–4 รวม 500 runs ไม่มี error งบการแจ้งเตือน 0.1 / 0.5 / 2 / 10 ต่อ symbol-day งบหลักคือ 2
+- 2026-12-04/05 รัน ablation, baselines, ref_supervised และ retrain_drift ใหม่บน config ของระบบที่ใช้งานจริงปัจจุบัน (config_hash `9aff5e3482f2`: กฎฝั่งขายเปิด, ชั้น AI คือ ai.iforest shift 1; git_sha `ec4c8d6` working tree มีไฟล์ที่ยังไม่ commit จึงบันทึกเป็น -dirty) seed 0–2 รวม 252 runs; retrain_drift ไม่ใช่ชุดที่ใช้งานจริงตรง ๆ แต่เป็นชุดตรวจจับของ config บวก AE (ai.autoencoder_trade) ทั้งสองชั้น AI อยู่ใน F (หัวข้อ 4) (ลดจาก 5 เป็น 3 seed เพื่อประหยัดเวลา; ช่วงความเชื่อมั่นมาจาก bootstrap ทีละ event / symbol-day) ตารางหลักและบล็อกการตัดสินของสี่การทดลองนี้ในภาคผนวกใช้เฉพาะ config_hash ล่าสุด (มีหมายเหตุใต้ตารางว่าไม่นับ run ของ `53e3b662ab96` กี่ run) หัวข้อ 2–5 ใช้ตัวเลขรอบนี้ ส่วน real_t001 และ semisyn ยังเป็นรอบ `53e3b662ab96` 5 seed
 - เครื่อง: โน้ตบุ๊ก Windows เครื่องเดียว รันทีละการทดลอง เวลารวมจากบรรทัด `wall` ใน log: seed 0 = 16,156 s (ราว 4.49 ชม.), seed 1–4 = 34,366 s (ราว 9.55 ชม.), รวม 50,522 s (ราว 14.0 ชม.) การรัน semisyn seed 1–4 ครั้งแรก (เริ่ม 2026-11-04 10:36:38Z) หยุดก่อนจบโดยไม่มีผลใน log แล้วเริ่มใหม่ 12:56:33Z เวลาของครั้งที่หยุดไม่นับรวม
 - ป้ายจริง 601 รายการ ใช้ได้ 477 ตรวจเวลาในป้ายผ่านทุกแหล่งจึงไม่ได้ตั้ง `label_offset_s` (ดู `docs/DATA_LIMITATIONS.md` หัวข้อ 2)
 - ช่วง train ของ pump_burst ใน `configs/scenarios.yaml` ตั้งจาก 10–90 % ของ pump จริง 159 รายการที่วัดได้ในช่วง train (จาก 188) commit b1e3713 ก่อนรัน eval ช่วง test คงตามที่ออกแบบ (impact 0.03–0.05, vol_mult 5–30) และการทดลอง semisyn สุ่มเหตุการณ์จากช่วง test เท่านั้น
 
 ## บทอภิปราย
 
-ถ้าไม่ระบุอื่น ตัวเลขคือ budget 2 ต่อ symbol-day, ค่าเฉลี่ยข้าม 5 seed [95 % CI], n = จำนวนหน่วย bootstrap (event สำหรับ REAL, symbol-day สำหรับ SEMI-SYN)
+ถ้าไม่ระบุอื่น ตัวเลขคือ budget 2 ต่อ symbol-day, ค่าเฉลี่ยข้าม 5 seed [95 % CI] (หัวข้อ 2–5 และแถว REAL accept ในหัวข้อ 1 เป็น 3 seed ของ config `9aff5e3482f2`), n = จำนวนหน่วย bootstrap (event สำหรับ REAL, symbol-day สำหรับ SEMI-SYN)
 
 ### 1. เป้าหมาย
 
@@ -22,7 +23,7 @@
 | | SEMI-SYN pump_stealth | recall_any 0.351 [0.328, 0.375] (std ข้าม seed 0.191), n = 394; recall_correct 0.101 [0.085, 0.118] | ไม่ถึง |
 | | SEMI-SYN wash_pingpong | recall_any 1.000 [1.000, 1.000] (rule of three: ขอบล่างราว 99 %), n = 401; recall_correct 0.001 [0.000, 0.003] | recall_any ถึง, ระบุเทคนิคไม่ถึง |
 | FA ต่อ symbol-day นอกชุดสอบเทียบ ≤ งบ | REAL test (real_t001 full, 579 symbol-day ในชุด; FA นับเฉพาะวันปกติ 401 symbol-day) | 0.121 [0.079, 0.170] / 0.400 [0.263, 0.574] / 1.650 [1.240, 2.166] / 6.477 [5.670, 7.387] ที่งบ 0.1 / 0.5 / 2 / 10 | ค่าเฉลี่ยถึงที่งบ 0.5, 2, 10 เกินที่งบ 0.1; ที่งบ 2 ขอบบน CI เกินงบเล็กน้อย |
-| | REAL accept (retrain_drift v1, 456 symbol-day ในชุด; FA นับเฉพาะวันปกติ จำนวนวันไม่อยู่ในรายงาน) | 0.204 / 0.924 / 3.578 / 10.557 | เกินทุกงบ |
+| | REAL accept (retrain_drift v1 = ชุดตรวจจับของ config + AE ไม่ใช่ชุดที่ใช้งานจริงตรง ๆ, config `9aff5e3482f2` 3 seed, 456 symbol-day ในชุด; FA นับเฉพาะวันปกติ 368 symbol-day) | 0.129 [0.092, 0.171] / 0.678 [0.480, 0.909] / 3.007 [2.455, 3.700] / 8.784 [7.733, 9.972] ที่งบ 0.1 / 0.5 / 2 / 10 | ค่าเฉลี่ยเกินงบที่ 0.1, 0.5, 2 (ที่งบ 2 ทั้งช่วง CI เกินงบ) ถึงที่งบ 10 |
 | FA บน hard negative (spec: ต้องไม่แจ้งเตือน) | REAL (real_t001 full, 20 symbol-day) | 11.170 [6.460, 17.021] ต่อ symbol-day ที่งบ 2 (0.730 / 3.010 / 23.160 ที่งบ 0.1 / 0.5 / 10) | ไม่ถึง |
 | compute latency p99 < 2 s | replay STEEMBTC 2021-01-18 ทั้งวัน ชุดเดโม เครื่องนี้ (`scripts/bench_latency.py`, n = 8,637 แถว) | p99 5.9 ms, median 4.0 ms, max 13.7 ms (เฉพาะเวลาประมวลผล ไม่รวมเครือข่าย การรอปิดแท่ง stride และการเขียน store) | ถึง (วัด 1 symbol ยังไม่ได้วัดหลาย symbol พร้อมกัน) |
 
@@ -30,41 +31,47 @@
 - REAL ได้ recall_any ≥ 0.8 เฉพาะที่งบ 10 (0.808 [0.751, 0.858]) แลกกับ FA 6.477 และ hard 23.160 ต่อ symbol-day
 - ตัวเลขทุกตัวคือความผิดปกติทางสถิติ ไม่ใช่ข้อกล่าวหาต่อบุคคลหรือตลาดใด
 
-### 2. AE เทียบ baseline (REAL, paired bootstrap, budget 2, 200 events, 5 seed)
+### 2. AE เทียบ baseline (REAL, paired bootstrap, budget 2, 200 events, 3 seed, config `9aff5e3482f2`)
 
 | baseline | ผลต่าง recall_any (AE − baseline) [95 % CI] | อ่านว่า |
 |---|---|---|
-| baseline.random | +0.639 [0.575, 0.700] | AE ดีกว่า |
-| baseline.pca | +0.075 [0.035, 0.122] | AE ดีกว่า |
-| stat.robust_z | +0.005 [−0.033, 0.043] | ไม่พบความต่าง (CI คร่อม 0) |
-| baseline.iforest | −0.158 [−0.208, −0.111] | iforest สูงกว่า AE |
-| baseline.kk | −0.170 [−0.222, −0.121] | KK สูงกว่า AE |
+| baseline.random | +0.647 [0.585, 0.710] | AE ดีกว่า |
+| baseline.pca | +0.087 [0.043, 0.135] | AE ดีกว่า |
+| stat.robust_z | +0.017 [−0.022, 0.057] | ไม่พบความต่าง (CI คร่อม 0) |
+| baseline.iforest | −0.148 [−0.198, −0.100] | iforest สูงกว่า AE |
+| baseline.kk | −0.158 [−0.210, −0.107] | KK สูงกว่า AE |
 
-เป้าใน spec ("AE ชนะ IsolationForest, robust-z, Kamps–Kleinberg อย่างมีนัย") **ไม่ถึง** ตารางในภาคผนวกเขียน iforest และ KK ว่า "ไม่มีนัยสำคัญ" เพราะทดสอบทางเดียวว่า AE ดีกว่าหรือไม่ แต่ CI ทั้งช่วงต่ำกว่า 0 แปลว่าในการทดลองนี้สองตัวนี้จับเหตุการณ์จริงได้มากกว่า AE (ไม่ได้ทดสอบทิศนี้โดยตรง) อ่านคู่กับ: iforest FA 2.066 (เกินงบ 2) hard 0.650, PR-AUC 0.253; KK τ saturated (FA 0.601 ใช้งบไม่เต็ม) hard 1.150, PR-AUC 0.074; AE FA 1.556 hard 11.300, PR-AUC 0.154
+เป้าใน spec ("AE ชนะ IsolationForest, robust-z, Kamps–Kleinberg อย่างมีนัย") **ไม่ถึง** ตารางในภาคผนวกเขียน iforest และ KK ว่า "ไม่มีนัยสำคัญ" เพราะทดสอบทางเดียวว่า AE ดีกว่าหรือไม่ แต่ CI ทั้งช่วงต่ำกว่า 0 แปลว่าในการทดลองนี้สองตัวนี้จับเหตุการณ์จริงได้มากกว่า AE (ไม่ได้ทดสอบทิศนี้โดยตรง) อ่านคู่กับ (FA [95 % CI] ต่อ symbol-day, 401 วันปกติ; hard 20 วัน): iforest FA 2.064 [1.790, 2.349] (ค่าเฉลี่ยเกินงบ 2) hard 0.650 [0.167, 1.300], PR-AUC 0.253; KK τ saturated (FA 0.601 [0.494, 0.711] ใช้งบไม่เต็ม) hard 1.150 [0.650, 1.700], PR-AUC 0.074; AE FA 1.623 [1.170, 2.185] hard 11.317 [5.500, 17.700], PR-AUC 0.157 ทิศของผลต่างทุกคู่ตรงกับรอบ config `53e3b662ab96` 5 seed; ชั้น AI ของระบบจริงตอนนี้คือ iforest ตามผล M2 (หัวข้อ 11) ตารางนี้ยังเทียบ AE เพราะเป็นนิยามเดิมของการทดลอง baselines
 
-### 3. Ablation (budget 2)
+### 3. Ablation (budget 2, 3 seed, config `9aff5e3482f2`)
 
-| ชั้น | REAL recall_any (n = 200) | REAL FA / hard | SEMI-SYN recall_any (n = 1188) |
-|---|---|---|---|
-| ai | 0.650 [0.588, 0.710] | 1.556 / 11.300 | 0.519 [0.505, 0.535] |
-| stats | 0.650 [0.580, 0.715] | 0.773 / 3.700 | 0.542 [0.526, 0.557] |
-| rules (τ saturated) | 0.405 [0.340, 0.475] | 1.172 / 2.800 | 0.396 [0.382, 0.409] |
-| rules+stats | 0.745 [0.685, 0.800] | 1.516 / 5.550 | 0.710 [0.693, 0.726] |
-| all (rules+stats+ai) | 0.739 [0.680, 0.801] | 1.650 / 11.170 | 0.552 [0.539, 0.567] |
+all = ชุดตรวจจับของ config ปัจจุบัน (กฎรวมฝั่งขาย, stat.robust_z, stat.cusum, ai.iforest) ส่วนแถว ai คือ AE (ai.autoencoder_trade) เดี่ยวตามนิยามเดิมของ ablation
 
-- การเพิ่ม AE บน rules+stats ไม่ทำให้ recall สูงขึ้น: REAL 0.745 → 0.739, recall_correct 0.435 → 0.399, แต่ FA บน hard negative เพิ่มจาก 5.550 เป็น 11.170 บน SEMI-SYN ที่งบ 2 ชุด all ได้ 0.552 เทียบ rules+stats 0.710 (ที่งบ 10 ใกล้กัน 0.923 กับ 0.927)
-- paired bootstrap ที่งบ 2 (ภาคผนวก): REAL all − rules+stats = −0.006 [−0.039, 0.028] ไม่มีนัย คือ AE ไม่เพิ่ม recall บนข้อมูลจริง; SEMI-SYN = −0.157 [−0.177, −0.138] rules+stats ตรวจพบมากกว่าอย่างมีนัย (หน่วยสุ่ม symbol-day 401 กลุ่ม) ส่วน all ดีกว่า rules, stats และ ai เดี่ยวอย่างมีนัยบน REAL
-- rules ถึงเพดานที่งบ 2 (τ saturated) งบจึงไม่ได้ถูกทดสอบจริง; stats ระบุเทคนิคไม่ได้ (recall_correct 0 จาก 200 events REAL, rule of three ขอบบนราว 2 %) recall_correct จึงมาจากชั้น rule
+| ชั้น | REAL recall_any (n = 200) | REAL FA [95 % CI] / hard [95 % CI] | SEMI-SYN recall_any (n = 1187) | SEMI-SYN FA [95 % CI] |
+|---|---|---|---|---|
+| ai (AE) | 0.662 [0.598, 0.725] | 1.623 [1.170, 2.185] / 11.317 [5.500, 17.700] | 0.529 [0.513, 0.546] | 1.227 [0.914, 1.623] |
+| stats | 0.650 [0.580, 0.715] | 0.773 [0.556, 1.052] / 3.700 [1.550, 6.351] | 0.542 [0.525, 0.557] | 0.627 [0.461, 0.836] |
+| rules (τ saturated) | 0.655 [0.585, 0.715] | 1.337 [1.095, 1.576] / 3.200 [1.499, 5.450] | 0.398 [0.383, 0.413] | 1.265 [1.049, 1.492] |
+| rules+stats | 0.755 [0.690, 0.815] | 1.668 [1.376, 1.995] / 5.850 [3.650, 8.550] | 0.709 [0.691, 0.726] | 1.477 [1.222, 1.758] |
+| all (rules+stats+iforest) | 0.798 [0.740, 0.850] | 1.859 [1.598, 2.155] / 5.150 [3.081, 7.667] | 0.547 [0.528, 0.567] | 1.611 [1.385, 1.857] |
 
-### 4. retrain_drift Decision (REAL, split accept, 94 events, 5 seed, budget 2)
+- REAL FA นับ 401 วันปกติ, hard 20 วัน; SEMI-SYN FA นับ 1187 symbol-day (สามตระกูลรวมกัน ตามตัวประมาณแบบอัตราส่วนในหมายเหตุของภาคผนวก)
+- paired bootstrap ที่งบ 2 (ภาคผนวก): REAL all − rules+stats = +0.043 [0.013, 0.078] all ตรวจพบมากกว่าอย่างมีนัย (recall_correct 0.670 → 0.677, FA 1.668 → 1.859, hard 5.850 → 5.150); all ดีกว่า rules (+0.143), stats (+0.148) และ ai เดี่ยว (+0.137) อย่างมีนัยบน REAL
+- SEMI-SYN: all − rules+stats = −0.161 [−0.179, −0.144] rules+stats ตรวจพบมากกว่าอย่างมีนัย (หน่วยสุ่ม symbol-day 401 กลุ่ม) ที่งบ 10 ค่าเฉลี่ยกลับกัน (all 0.949 กับ rules+stats 0.922 ไม่ได้ทดสอบแบบ paired); all − rules = +0.150 [0.127, 0.172] มีนัย, all − stats = +0.005 [−0.011, 0.022] และ all − ai = +0.019 [−0.001, 0.037] ไม่มีนัย
+- เทียบรอบ config `53e3b662ab96` (5 seed, ชั้น AI ของ all คือ AE fuse): ตอนนั้น REAL all − rules+stats = −0.006 [−0.039, 0.028] ไม่มีนัย คือ AE ไม่เพิ่ม recall และ hard FA เพิ่มจาก 5.550 เป็น 11.170 รอบนี้ iforest shift 1 เพิ่ม recall บน REAL อย่างมีนัยโดย hard FA ไม่เพิ่ม (test, รายงานเท่านั้น ไม่ได้ใช้เลือก) ตัวเลขสองรอบมาจากคนละ config จึงเทียบกันตรง ๆ ได้เฉพาะทิศทาง
+- rules ถึงเพดานที่งบ 2 (τ saturated, FA ที่งบ 2 และ 10 เท่ากัน) งบจึงไม่ได้ถูกทดสอบจริง recall ของ rules บน REAL สูงกว่ารอบก่อน (0.405) config ปัจจุบันมีกฎฝั่งขาย (100104, 100601) และค่าอื่นต่างจากรอบก่อน ยังไม่ได้แยกว่าส่วนต่างมาจากอะไร; stats ระบุเทคนิคไม่ได้ (recall_correct 0 จาก 200 events REAL, rule of three ขอบบนราว 2 %) recall_correct จึงมาจากชั้น rule
 
-- full stack (deployed): v1 0.760 [0.670, 0.840] → v2 0.774 [0.681, 0.853], ผลต่าง +0.015 [−0.006, 0.043] → **ไม่ยอมรับ challenger คง v1**
-- AE alone (diagnostic): v1:ai 0.721 → v2:ai 0.728, ผลต่าง +0.006 [−0.021, 0.040] → ไม่ยอมรับ
-- ทั้ง v1 และ v2 มี FA เกินงบบน split นี้ (3.578 และ 3.611)
+### 4. retrain_drift Decision (REAL, split accept, 94 events, 3 seed, config `9aff5e3482f2`, budget 2)
+
+- **full stack + AE** = ชุดตรวจจับของ config (กฎรวมฝั่งขาย 100104 / 100601, stat.robust_z, stat.cusum, ai.iforest shift 1) บวก ai.autoencoder_trade ทั้งสองชั้น AI อยู่ใน F จึงไม่ใช่ชุดที่ใช้งานจริงตรง ๆ (ชุดจริงไม่มี AE); v1 ฝึกบนช่วงเดิม ส่วน v2 ฝึกทั้ง iforest และ AE ใหม่บนช่วง drift
+- full stack + AE: v1 0.809 [0.723, 0.879] → v2 0.801 [0.713, 0.876], ผลต่าง −0.007 [−0.025, 0.011] → **ไม่ยอมรับ challenger คง v1**
+- AE alone (diagnostic): v1:ai 0.713 [0.621, 0.798] → v2:ai 0.720 [0.628, 0.805], ผลต่าง +0.007 [−0.025, 0.046] → ไม่ยอมรับ
+- ทั้ง v1 และ v2 มี FA เกินงบบน split นี้: 3.007 [2.455, 3.700] และ 3.031 [2.498, 3.666] (368 วันปกติ) ทั้งช่วง CI เกินงบ 2
+- รอบ config `53e3b662ab96` (5 seed) ได้ข้อสรุปเดียวกัน (ตอนนั้นชุดตรวจจับของ config มี AE เป็นชั้น AI อยู่แล้ว: +0.015 [−0.006, 0.043] ไม่ยอมรับ)
 
 ### 5. ช่องว่างกับ supervised reference (REAL, ใช้ป้าย ใช้เทียบเท่านั้น)
 
-ref.supervised_rf: recall_any 0.851 [0.802, 0.896], FA 2.121, hard 1.610, PR-AUC 0.354 เทียบระบบเต็ม 0.739 [0.680, 0.801], FA 1.650, hard 11.170, PR-AUC 0.243 ผลต่างของค่าเฉลี่ย recall 0.112 ไม่ได้ทดสอบแบบ paired และ CI แทบชนกัน (ขอบล่าง 0.802 กับขอบบน 0.801) ทั้งนี้ RF มี FA 2.121 เกินงบ 2 ผลนี้ชี้ว่าข้อมูลอาจมีสัญญาณที่แยกเหตุการณ์ได้มากกว่าที่ระบบแบบไม่ใช้ป้ายจับได้ โดยเฉพาะบน hard negative แต่ยังสรุปไม่ได้
+ref.supervised_rf (3 seed, config `9aff5e3482f2`): recall_any 0.850 [0.802, 0.893], FA 2.125 [1.912, 2.353], hard 1.583 [0.817, 2.517], PR-AUC 0.358 เทียบระบบเต็มบน config เดียวกัน (ablation real_t001:all) 0.798 [0.740, 0.850], FA 1.859 [1.598, 2.155], hard 5.150 [3.081, 7.667], PR-AUC 0.277 ผลต่างของค่าเฉลี่ย recall 0.052 ไม่ได้ทดสอบแบบ paired และ CI ทับกัน (ขอบล่าง 0.802 กับขอบบน 0.850) ทั้งนี้ RF มี FA ค่าเฉลี่ยเกินงบ 2 (CI คร่อมงบ) ส่วนรอบ config `53e3b662ab96` RF ได้ 0.851 เทียบ real_t001 full 0.739 ค่าเฉลี่ยสองรอบนี้มาจากคนละการทดลองและคนละ config ไม่ได้ทดสอบว่าช่องว่างแคบลงจริง ผลนี้ชี้ว่าข้อมูลอาจมีสัญญาณที่แยกเหตุการณ์ได้มากกว่าที่ระบบแบบไม่ใช้ป้ายจับได้ โดยเฉพาะบน hard negative แต่ยังสรุปไม่ได้
 
 ### 6. เรื่องที่ยกมาจากงานก่อน (Ruling 46 L5)
 
@@ -79,7 +86,7 @@ ref.supervised_rf: recall_any 0.851 [0.802, 0.896], FA 2.121, hard 1.610, PR-AUC
 - ผล REAL ใช้ได้กับคู่ BTC ช่วง 2018–2022 เท่านั้น ป้ายบางส่วน (Hu-only) มีเวลาห่างจุดปริมาณซื้อขายสูงสุดมาก
 - SEMI-SYN วัดเฉพาะรูปแบบที่จำลองในช่วง test ไม่ได้วัดการปั่นจริง
 - หน้าต่างทับซ้อนมี autocorrelation ทำให้การรับประกันของ conformal p-value อ่อนลง อัตรา FA จริงจึงอาจเกินงบ (เห็นที่งบ 0.1 และบน split accept)
-- latency วัดบน 1 symbol-day ของเครื่องนี้เท่านั้น; CI ของ FA บน ablation, baselines, ref_supervised และ retrain_drift ยังไม่มีเพราะยังไม่ได้รันการทดลองเหล่านั้นใหม่ (ก่อนรัน ablation ใหม่ต้องแก้การรวม fa_by_day ของ semisyn หลายตระกูล ดู `docs/ROADMAP.md` M0)
+- latency วัดบน 1 symbol-day ของเครื่องนี้เท่านั้น; ablation, baselines, ref_supervised และ retrain_drift รันใหม่แล้วบน stack ที่ใช้งานจริงปัจจุบัน (config `9aff5e3482f2`) ด้วย 3 seed (ลดจาก 5 เพื่อประหยัดเวลา; CI มาจาก bootstrap ทีละ symbol-day / event แต่ความแปรปรวนข้าม seed ของตัวตรวจจับที่ขึ้นกับ seed เห็นได้น้อยลง) CI ของ FA ของสี่การทดลองนี้อยู่ในตารางภาคผนวกแล้ว ส่วน real_t001 และ semisyn ยังเป็นรอบ config `53e3b662ab96`
 - live check รอบนี้เป็นการตรวจ sensor อย่างเดียว ไม่มีการตรวจจับบนข้อมูลสด
 - ไม่ได้ปรับ signature บนข้อมูล train (L3) recall ของชั้น rule อาจต่ำกว่าชุดที่ปรับแล้ว
 
@@ -516,17 +523,19 @@ rev 3 ทำงานบนแถวปกติน้อยลง 88 % แล�
 
 # รายงานผลการประเมิน Market IDS (เพื่อการศึกษา)
 
-runs: 2600
+runs: 2852
 
 signatures_sha: 0fe49a5924d7
 
-git_sha: 04540096f624669da01123ecf782b045149722f0, 152b13eeb500829fef1a14f6eb7a2b6d97549b34, 3682667c3664f57f1543ae2fe4fb3866c031216b-dirty, 59179d7d6a81dffff0cdb55dc2ffd39d4cd27a69-dirty, 6f48f6d93593b7fc6a84409926457a2939348d4b, 74c4e7ece0a24b4346394bb5c9530dfb355eaddb-dirty, 9aecfee1f199ee2695d2d99182c13eb29b688e45-dirty, b1e37136421e4e569a71723c6acc59c3867611ef, cd2d900fb2b99b1261ee9ae9f074aa14edb6d0f6, ec98769e69b20cf155892fb33118c85307b09e04-dirty · config_hash: 53e3b662ab96
+git_sha: 04540096f624669da01123ecf782b045149722f0, 152b13eeb500829fef1a14f6eb7a2b6d97549b34, 3682667c3664f57f1543ae2fe4fb3866c031216b-dirty, 59179d7d6a81dffff0cdb55dc2ffd39d4cd27a69-dirty, 6f48f6d93593b7fc6a84409926457a2939348d4b, 74c4e7ece0a24b4346394bb5c9530dfb355eaddb-dirty, 9aecfee1f199ee2695d2d99182c13eb29b688e45-dirty, b1e37136421e4e569a71723c6acc59c3867611ef, cd2d900fb2b99b1261ee9ae9f074aa14edb6d0f6, ec4c8d69ff8b3563eba195890d3eeb7bbe4da5c7-dirty, ec98769e69b20cf155892fb33118c85307b09e04-dirty · config_hash: 53e3b662ab96, 9aff5e3482f2
 
 labels (split 7fb702a841c5): eligible 477 of 601; dropped: out_of_period 0, cal_period 91, missing_day 33, no_baseline 0; symbol-days skipped at window loading: none
 
 ทุกตัวเลขมาจากตาราง runs ทั้งหมด; ค่าเฉลี่ยข้าม seed และช่วงความเชื่อมั่น 95 % จากการ bootstrap (หน่วยตามคอลัมน์ bootstrap unit)
 
-**คำเตือน:** ตาราง runs รวมผลจากหลาย git_sha (04540096f624669da01123ecf782b045149722f0, 152b13eeb500829fef1a14f6eb7a2b6d97549b34, 3682667c3664f57f1543ae2fe4fb3866c031216b-dirty, 59179d7d6a81dffff0cdb55dc2ffd39d4cd27a69-dirty, 6f48f6d93593b7fc6a84409926457a2939348d4b, 74c4e7ece0a24b4346394bb5c9530dfb355eaddb-dirty, 9aecfee1f199ee2695d2d99182c13eb29b688e45-dirty, b1e37136421e4e569a71723c6acc59c3867611ef, cd2d900fb2b99b1261ee9ae9f074aa14edb6d0f6, ec98769e69b20cf155892fb33118c85307b09e04-dirty) ผลอาจมาจากโค้ดคนละรุ่น (รุ่น -dirty นับเป็นคนละรุ่น)
+**คำเตือน:** ตาราง runs มีผลจากหลาย config_hash: ตารางหลักของแต่ละ experiment และบล็อกการตัดสินใช้เฉพาะ config_hash ล่าสุดของ run ที่ป้อนแต่ละส่วน (หมายเหตุใต้ตารางบอกจำนวน run ที่ไม่นับ) ตัวเลขต่าง experiment จึงอาจมาจากคนละ config_hash
+
+**คำเตือน:** ตาราง runs รวมผลจากหลาย git_sha (04540096f624669da01123ecf782b045149722f0, 152b13eeb500829fef1a14f6eb7a2b6d97549b34, 3682667c3664f57f1543ae2fe4fb3866c031216b-dirty, 59179d7d6a81dffff0cdb55dc2ffd39d4cd27a69-dirty, 6f48f6d93593b7fc6a84409926457a2939348d4b, 74c4e7ece0a24b4346394bb5c9530dfb355eaddb-dirty, 9aecfee1f199ee2695d2d99182c13eb29b688e45-dirty, b1e37136421e4e569a71723c6acc59c3867611ef, cd2d900fb2b99b1261ee9ae9f074aa14edb6d0f6, ec4c8d69ff8b3563eba195890d3eeb7bbe4da5c7-dirty, ec98769e69b20cf155892fb33118c85307b09e04-dirty) ผลอาจมาจากโค้ดคนละรุ่น (รุ่น -dirty นับเป็นคนละรุ่น)
 
 ## real_t001
 
@@ -558,122 +567,131 @@ labels (split 7fb702a841c5): eligible 477 of 601; dropped: out_of_period 0, cal_
 
 | variant | budget | provenance | seeds | events | recall_any ± std [95% CI] | recall_correct ± std [95% CI] | bootstrap unit | precision (prevalence) | FA/symbol-day [95% CI] | FA/symbol-day hard [95% CI] | TTD median / p90 (s) | PR-AUC | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| real_t001:ai | 0.1 | REAL | 5 | 200 | 0.505 ± 0.047 [0.445, 0.566] | – | event | 0.503 (prevalence 0.0017) | 0.110 [0.074, 0.155] (401 วัน) | 0.660 [0.130, 1.460] (20 วัน) | 40 / 127 | 0.154 | technique-agnostic: recall_correct n/a |
-| real_t001:ai | 0.5 | REAL | 5 | 200 | 0.598 ± 0.033 [0.536, 0.661] | – | event | 0.275 (prevalence 0.0017) | 0.429 [0.276, 0.639] (401 วัน) | 3.160 [1.029, 6.180] (20 วัน) | 34 / 94 | 0.154 | technique-agnostic: recall_correct n/a |
-| real_t001:ai | 2 | REAL | 5 | 200 | 0.650 ± 0.023 [0.588, 0.710] | – | event | 0.111 (prevalence 0.0017) | 1.556 [1.099, 2.118] (401 วัน) | 11.300 [5.518, 17.772] (20 วัน) | 21 / 83 | 0.154 | technique-agnostic: recall_correct n/a |
-| real_t001:ai | 10 | REAL | 5 | 200 | 0.820 ± 0.014 [0.772, 0.866] | – | event | 0.020 (prevalence 0.0017) | 12.396 [11.006, 13.964] (401 วัน) | 26.230 [17.358, 34.971] (20 วัน) | -1 / 39 | 0.154 | technique-agnostic: recall_correct n/a |
-| real_t001:all | 0.1 | REAL | 5 | 200 | 0.540 ± 0.025 [0.473, 0.605] | 0.229 ± 0.011 [0.180, 0.285] | event | 0.500 (prevalence 0.0017) | 0.121 [0.079, 0.170] (401 วัน) | 0.730 [0.340, 1.190] (20 วัน) | 9 / 61 | 0.243 |  |
-| real_t001:all | 0.5 | REAL | 5 | 200 | 0.638 ± 0.016 [0.574, 0.699] | 0.301 ± 0.017 [0.241, 0.366] | event | 0.300 (prevalence 0.0017) | 0.400 [0.263, 0.574] (401 วัน) | 3.010 [1.150, 5.601] (20 วัน) | 8 / 72 | 0.243 |  |
-| real_t001:all | 2 | REAL | 5 | 200 | 0.739 ± 0.011 [0.680, 0.801] | 0.399 ± 0.008 [0.334, 0.472] | event | 0.113 (prevalence 0.0017) | 1.650 [1.240, 2.166] (401 วัน) | 11.170 [6.460, 17.021] (20 วัน) | 6 / 60 | 0.243 |  |
-| real_t001:all | 10 | REAL | 5 | 200 | 0.808 ± 0.004 [0.751, 0.858] | 0.481 ± 0.009 [0.412, 0.555] | event | 0.037 (prevalence 0.0017) | 6.477 [5.670, 7.387] (401 วัน) | 23.160 [16.150, 31.231] (20 วัน) | -0 / 46 | 0.243 |  |
-| real_t001:rules | 0.1 | REAL | 5 | 200 | 0.215 ± 0.000 [0.165, 0.275] | 0.210 ± 0.000 [0.160, 0.270] | event | 0.183 (prevalence 0.0017) | 0.209 [0.142, 0.277] (401 วัน) | 1.250 [0.350, 2.550] (20 วัน) | 6 / 236 | 0.013 | deterministic: CI from event bootstrap |
-| real_t001:rules | 0.5 | REAL | 5 | 200 | 0.370 ± 0.000 [0.305, 0.440] | 0.365 ± 0.000 [0.300, 0.435] | event | 0.088 (prevalence 0.0017) | 0.945 [0.741, 1.152] (401 วัน) | 2.550 [0.950, 4.650] (20 วัน) | 4 / 137 | 0.013 | deterministic: CI from event bootstrap |
-| real_t001:rules | 2 | REAL | 5 | 200 | 0.405 ± 0.000 [0.340, 0.475] | 0.400 ± 0.000 [0.330, 0.470] | event | 0.080 (prevalence 0.0017) | 1.172 [0.940, 1.401] (401 วัน) | 2.800 [1.099, 5.100] (20 วัน) | 6 / 170 | 0.013 | τ saturated; deterministic: CI from event bootstrap |
-| real_t001:rules | 10 | REAL | 5 | 200 | 0.405 ± 0.000 [0.340, 0.475] | 0.400 ± 0.000 [0.330, 0.470] | event | 0.080 (prevalence 0.0017) | 1.172 [0.940, 1.401] (401 วัน) | 2.800 [1.099, 5.100] (20 วัน) | 6 / 170 | 0.013 | τ saturated; deterministic: CI from event bootstrap |
-| real_t001:rules+stats | 0.1 | REAL | 5 | 200 | 0.565 ± 0.000 [0.495, 0.630] | 0.240 ± 0.000 [0.185, 0.300] | event | 0.568 (prevalence 0.0017) | 0.107 [0.060, 0.162] (401 วัน) | 0.900 [0.400, 1.450] (20 วัน) | 7 / 45 | 0.250 | deterministic: CI from event bootstrap |
-| real_t001:rules+stats | 0.5 | REAL | 5 | 200 | 0.655 ± 0.000 [0.585, 0.720] | 0.320 ± 0.000 [0.260, 0.390] | event | 0.335 (prevalence 0.0017) | 0.369 [0.257, 0.509] (401 วัน) | 2.700 [1.250, 4.551] (20 วัน) | 9 / 60 | 0.250 | deterministic: CI from event bootstrap |
-| real_t001:rules+stats | 2 | REAL | 5 | 200 | 0.745 ± 0.000 [0.685, 0.800] | 0.435 ± 0.000 [0.370, 0.505] | event | 0.118 (prevalence 0.0017) | 1.516 [1.229, 1.840] (401 วัน) | 5.550 [3.350, 8.300] (20 วัน) | 5 / 60 | 0.250 | deterministic: CI from event bootstrap |
-| real_t001:rules+stats | 10 | REAL | 5 | 200 | 0.820 ± 0.000 [0.765, 0.870] | 0.470 ± 0.000 [0.400, 0.540] | event | 0.034 (prevalence 0.0017) | 6.878 [6.062, 7.711] (401 วัน) | 20.150 [14.649, 26.250] (20 วัน) | 1 / 50 | 0.250 | deterministic: CI from event bootstrap |
-| real_t001:stats | 0.1 | REAL | 5 | 200 | 0.545 ± 0.000 [0.480, 0.610] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.605 (prevalence 0.0017) | 0.097 [0.052, 0.152] (401 วัน) | 0.550 [0.100, 1.100] (20 วัน) | 7 / 40 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
-| real_t001:stats | 0.5 | REAL | 5 | 200 | 0.615 ± 0.000 [0.545, 0.675] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.362 (prevalence 0.0017) | 0.342 [0.224, 0.484] (401 วัน) | 2.350 [0.750, 4.300] (20 วัน) | 8 / 40 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
-| real_t001:stats | 2 | REAL | 5 | 200 | 0.650 ± 0.000 [0.580, 0.715] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.205 (prevalence 0.0017) | 0.773 [0.556, 1.052] (401 วัน) | 3.700 [1.550, 6.351] (20 วัน) | 7 / 31 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
-| real_t001:stats | 10 | REAL | 5 | 200 | 0.770 ± 0.000 [0.710, 0.825] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.035 (prevalence 0.0017) | 6.429 [5.608, 7.270] (401 วัน) | 19.550 [12.800, 26.901] (20 วัน) | 5 / 36 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
-| semisyn:ai | 0.1 | SEMI-SYN | 5 | 1188 | 0.374 ± 0.010 [0.367, 0.381] | – | symbol-day | 0.790 (prevalence 0.0334) | 0.100 [0.069, 0.137] (1188 วัน) | – | 18 / 154 | 0.383 | technique-agnostic: recall_correct n/a |
-| semisyn:ai | 0.5 | SEMI-SYN | 5 | 1188 | 0.411 ± 0.018 [0.402, 0.422] | – | symbol-day | 0.551 (prevalence 0.0334) | 0.340 [0.230, 0.483] (1188 วัน) | – | 16 / 274 | 0.383 | technique-agnostic: recall_correct n/a |
-| semisyn:ai | 2 | SEMI-SYN | 5 | 1188 | 0.519 ± 0.080 [0.505, 0.535] | – | symbol-day | 0.321 (prevalence 0.0334) | 1.135 [0.841, 1.499] (1188 วัน) | – | 19 / 4945 | 0.383 | technique-agnostic: recall_correct n/a |
-| semisyn:ai | 10 | SEMI-SYN | 5 | 1188 | 0.888 ± 0.026 [0.875, 0.901] | – | symbol-day | 0.099 (prevalence 0.0334) | 11.342 [10.084, 12.734] (1188 วัน) | – | 31 / 5736 | 0.383 | technique-agnostic: recall_correct n/a |
-| semisyn:all | 0.1 | SEMI-SYN | 5 | 1188 | 0.371 ± 0.009 [0.365, 0.377] | 0.009 ± 0.003 [0.006, 0.011] | symbol-day | 0.756 (prevalence 0.0334) | 0.120 [0.082, 0.166] (1188 วัน) | – | 20 / 141 | 0.748 |  |
-| semisyn:all | 0.5 | SEMI-SYN | 5 | 1188 | 0.406 ± 0.010 [0.397, 0.415] | 0.022 ± 0.005 [0.018, 0.027] | symbol-day | 0.558 (prevalence 0.0334) | 0.325 [0.232, 0.443] (1188 วัน) | – | 17 / 226 | 0.748 |  |
-| semisyn:all | 2 | SEMI-SYN | 5 | 1188 | 0.552 ± 0.078 [0.539, 0.567] | 0.095 ± 0.019 [0.087, 0.104] | symbol-day | 0.316 (prevalence 0.0334) | 1.256 [0.980, 1.620] (1188 วัน) | – | 23 / 4848 | 0.748 |  |
-| semisyn:all | 10 | SEMI-SYN | 5 | 1188 | 0.923 ± 0.008 [0.916, 0.931] | 0.363 ± 0.012 [0.350, 0.376] | symbol-day | 0.155 (prevalence 0.0334) | 5.525 [4.911, 6.225] (1188 วัน) | – | 68 / 621 | 0.748 |  |
-| semisyn:rules | 0.1 | SEMI-SYN | 5 | 1188 | 0.046 ± 0.006 [0.039, 0.054] | 0.045 ± 0.006 [0.038, 0.053] | symbol-day | 0.222 (prevalence 0.0334) | 0.199 [0.134, 0.263] (1188 วัน) | – | 1373 / 5104 | 0.053 |  |
-| semisyn:rules | 0.5 | SEMI-SYN | 5 | 1188 | 0.334 ± 0.014 [0.321, 0.349] | 0.330 ± 0.014 [0.317, 0.343] | symbol-day | 0.331 (prevalence 0.0334) | 0.892 [0.698, 1.086] (1188 วัน) | – | 135 / 4036 | 0.053 |  |
-| semisyn:rules | 2 | SEMI-SYN | 5 | 1188 | 0.396 ± 0.009 [0.382, 0.409] | 0.390 ± 0.009 [0.378, 0.403] | symbol-day | 0.330 (prevalence 0.0334) | 1.109 [0.895, 1.326] (1188 วัน) | – | 131 / 3965 | 0.053 | τ saturated |
-| semisyn:rules | 10 | SEMI-SYN | 5 | 1188 | 0.396 ± 0.009 [0.382, 0.409] | 0.390 ± 0.009 [0.378, 0.403] | symbol-day | 0.330 (prevalence 0.0334) | 1.109 [0.895, 1.326] (1188 วัน) | – | 131 / 3965 | 0.053 | τ saturated |
-| semisyn:rules+stats | 0.1 | SEMI-SYN | 5 | 1188 | 0.017 ± 0.003 [0.012, 0.022] | 0.008 ± 0.002 [0.005, 0.010] | symbol-day | 0.158 (prevalence 0.0334) | 0.090 [0.055, 0.134] (1188 วัน) | – | 175 / 3044 | 0.726 |  |
-| semisyn:rules+stats | 0.5 | SEMI-SYN | 5 | 1188 | 0.111 ± 0.004 [0.098, 0.124] | 0.032 ± 0.004 [0.027, 0.038] | symbol-day | 0.282 (prevalence 0.0334) | 0.293 [0.212, 0.389] (1188 วัน) | – | 303 / 1688 | 0.726 |  |
-| semisyn:rules+stats | 2 | SEMI-SYN | 5 | 1188 | 0.710 ± 0.006 [0.693, 0.726] | 0.354 ± 0.014 [0.341, 0.367] | symbol-day | 0.358 (prevalence 0.0334) | 1.325 [1.089, 1.598] (1188 วัน) | – | 471 / 847 | 0.726 |  |
-| semisyn:rules+stats | 10 | SEMI-SYN | 5 | 1188 | 0.927 ± 0.002 [0.918, 0.936] | 0.390 ± 0.009 [0.378, 0.403] | symbol-day | 0.145 (prevalence 0.0334) | 5.660 [5.030, 6.296] (1188 วัน) | – | 102 / 631 | 0.726 |  |
-| semisyn:stats | 0.1 | SEMI-SYN | 5 | 1188 | 0.016 ± 0.002 [0.011, 0.021] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.165 (prevalence 0.0334) | 0.080 [0.047, 0.124] (1188 วัน) | – | 126 / 1259 | 0.805 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
-| semisyn:stats | 0.5 | SEMI-SYN | 5 | 1188 | 0.112 ± 0.005 [0.099, 0.125] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.306 (prevalence 0.0334) | 0.259 [0.179, 0.359] (1188 วัน) | – | 276 / 906 | 0.805 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
-| semisyn:stats | 2 | SEMI-SYN | 5 | 1188 | 0.542 ± 0.006 [0.526, 0.557] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.477 (prevalence 0.0334) | 0.619 [0.453, 0.819] (1188 วัน) | – | 513 / 936 | 0.805 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
-| semisyn:stats | 10 | SEMI-SYN | 5 | 1188 | 0.835 ± 0.004 [0.822, 0.848] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.142 (prevalence 0.0334) | 5.161 [4.522, 5.778] (1188 วัน) | – | 91 / 642 | 0.805 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
+| real_t001:ai | 0.1 | REAL | 3 | 200 | 0.527 ± 0.043 [0.467, 0.590] | – | event | 0.503 (prevalence 0.0017) | 0.109 [0.071, 0.158] (401 วัน) | 0.467 [0.100, 0.967] (20 วัน) | 40 / 126 | 0.157 | technique-agnostic: recall_correct n/a |
+| real_t001:ai | 0.5 | REAL | 3 | 200 | 0.613 ± 0.020 [0.550, 0.677] | – | event | 0.269 (prevalence 0.0017) | 0.431 [0.278, 0.643] (401 วัน) | 3.033 [0.950, 5.967] (20 วัน) | 31 / 82 | 0.157 | technique-agnostic: recall_correct n/a |
+| real_t001:ai | 2 | REAL | 3 | 200 | 0.662 ± 0.021 [0.598, 0.725] | – | event | 0.106 (prevalence 0.0017) | 1.623 [1.170, 2.185] (401 วัน) | 11.317 [5.500, 17.700] (20 วัน) | 19 / 73 | 0.157 | technique-agnostic: recall_correct n/a |
+| real_t001:ai | 10 | REAL | 3 | 200 | 0.823 ± 0.015 [0.775, 0.870] | – | event | 0.021 (prevalence 0.0017) | 12.214 [10.804, 13.742] (401 วัน) | 26.050 [17.132, 34.819] (20 วัน) | -1 / 43 | 0.157 | technique-agnostic: recall_correct n/a |
+| real_t001:all | 0.1 | REAL | 3 | 200 | 0.577 ± 0.014 [0.510, 0.640] | 0.488 ± 0.012 [0.423, 0.553] | event | 0.573 (prevalence 0.0017) | 0.097 [0.063, 0.140] (401 วัน) | 0.383 [0.133, 0.700] (20 วัน) | 9 / 83 | 0.277 |  |
+| real_t001:all | 0.5 | REAL | 3 | 200 | 0.715 ± 0.005 [0.652, 0.777] | 0.613 ± 0.003 [0.543, 0.682] | event | 0.322 (prevalence 0.0017) | 0.374 [0.284, 0.469] (401 วัน) | 1.300 [0.583, 2.217] (20 วัน) | 9 / 58 | 0.277 |  |
+| real_t001:all | 2 | REAL | 3 | 200 | 0.798 ± 0.006 [0.740, 0.850] | 0.677 ± 0.003 [0.610, 0.742] | event | 0.105 (prevalence 0.0017) | 1.859 [1.598, 2.155] (401 วัน) | 5.150 [3.081, 7.667] (20 วัน) | 0 / 21 | 0.277 |  |
+| real_t001:all | 10 | REAL | 3 | 200 | 0.837 ± 0.006 [0.785, 0.883] | 0.698 ± 0.003 [0.632, 0.760] | event | 0.032 (prevalence 0.0017) | 7.343 [6.673, 7.985] (401 วัน) | 17.217 [12.716, 22.303] (20 วัน) | -5 / 19 | 0.277 |  |
+| real_t001:rules | 0.1 | REAL | 3 | 200 | 0.520 ± 0.000 [0.450, 0.590] | 0.515 ± 0.000 [0.445, 0.585] | event | 0.613 (prevalence 0.0017) | 0.050 [0.027, 0.075] (401 วัน) | 0.450 [0.150, 0.850] (20 วัน) | 75 / 149 | 0.094 | deterministic: CI from event bootstrap |
+| real_t001:rules | 0.5 | REAL | 3 | 200 | 0.590 ± 0.000 [0.520, 0.655] | 0.585 ± 0.000 [0.515, 0.650] | event | 0.214 (prevalence 0.0017) | 0.509 [0.399, 0.626] (401 วัน) | 1.950 [0.949, 3.350] (20 วัน) | 70 / 129 | 0.094 | deterministic: CI from event bootstrap |
+| real_t001:rules | 2 | REAL | 3 | 200 | 0.655 ± 0.000 [0.585, 0.715] | 0.650 ± 0.000 [0.585, 0.710] | event | 0.109 (prevalence 0.0017) | 1.337 [1.095, 1.576] (401 วัน) | 3.200 [1.499, 5.450] (20 วัน) | 58 / 130 | 0.094 | τ saturated; deterministic: CI from event bootstrap |
+| real_t001:rules | 10 | REAL | 3 | 200 | 0.655 ± 0.000 [0.585, 0.715] | 0.650 ± 0.000 [0.585, 0.710] | event | 0.109 (prevalence 0.0017) | 1.337 [1.095, 1.576] (401 วัน) | 3.200 [1.499, 5.450] (20 วัน) | 58 / 130 | 0.094 | τ saturated; deterministic: CI from event bootstrap |
+| real_t001:rules+stats | 0.1 | REAL | 3 | 200 | 0.615 ± 0.000 [0.545, 0.685] | 0.530 ± 0.000 [0.465, 0.595] | event | 0.609 (prevalence 0.0017) | 0.087 [0.055, 0.127] (401 วัน) | 0.450 [0.200, 0.750] (20 วัน) | 10 / 90 | 0.258 | deterministic: CI from event bootstrap |
+| real_t001:rules+stats | 0.5 | REAL | 3 | 200 | 0.655 ± 0.000 [0.590, 0.725] | 0.575 ± 0.000 [0.510, 0.645] | event | 0.364 (prevalence 0.0017) | 0.304 [0.219, 0.404] (401 วัน) | 1.800 [0.900, 2.900] (20 วัน) | 9 / 80 | 0.258 | deterministic: CI from event bootstrap |
+| real_t001:rules+stats | 2 | REAL | 3 | 200 | 0.755 ± 0.000 [0.690, 0.815] | 0.670 ± 0.000 [0.605, 0.735] | event | 0.111 (prevalence 0.0017) | 1.668 [1.376, 1.995] (401 วัน) | 5.850 [3.650, 8.550] (20 วัน) | 5 / 60 | 0.258 | deterministic: CI from event bootstrap |
+| real_t001:rules+stats | 10 | REAL | 3 | 200 | 0.815 ± 0.000 [0.755, 0.865] | 0.685 ± 0.000 [0.620, 0.750] | event | 0.034 (prevalence 0.0017) | 6.788 [5.982, 7.591] (401 วัน) | 20.200 [14.799, 26.102] (20 วัน) | 0 / 50 | 0.258 | deterministic: CI from event bootstrap |
+| real_t001:stats | 0.1 | REAL | 3 | 200 | 0.545 ± 0.000 [0.480, 0.610] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.605 (prevalence 0.0017) | 0.097 [0.052, 0.152] (401 วัน) | 0.550 [0.100, 1.100] (20 วัน) | 7 / 40 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
+| real_t001:stats | 0.5 | REAL | 3 | 200 | 0.615 ± 0.000 [0.545, 0.675] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.362 (prevalence 0.0017) | 0.342 [0.224, 0.484] (401 วัน) | 2.350 [0.750, 4.300] (20 วัน) | 8 / 40 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
+| real_t001:stats | 2 | REAL | 3 | 200 | 0.650 ± 0.000 [0.580, 0.715] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.205 (prevalence 0.0017) | 0.773 [0.556, 1.052] (401 วัน) | 3.700 [1.550, 6.351] (20 วัน) | 7 / 31 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
+| real_t001:stats | 10 | REAL | 3 | 200 | 0.770 ± 0.000 [0.710, 0.825] | 0.000 ± 0.000 [0.000, 0.000] | event | 0.035 (prevalence 0.0017) | 6.429 [5.608, 7.270] (401 วัน) | 19.550 [12.800, 26.901] (20 วัน) | 5 / 36 | 0.254 | deterministic: CI from event bootstrap; recall_correct 0 จาก 200 เหตุการณ์: ช่วงจริงอาจสูงถึงราว 2% (rule of three) |
+| semisyn:ai | 0.1 | SEMI-SYN | 3 | 1187 | 0.369 ± 0.008 [0.363, 0.376] | – | symbol-day | 0.782 (prevalence 0.0335) | 0.103 [0.069, 0.144] (1187 วัน) | – | 18 / 138 | 0.373 | technique-agnostic: recall_correct n/a |
+| semisyn:ai | 0.5 | SEMI-SYN | 3 | 1187 | 0.408 ± 0.025 [0.398, 0.419] | – | symbol-day | 0.533 (prevalence 0.0335) | 0.362 [0.247, 0.521] (1187 วัน) | – | 17 / 272 | 0.373 | technique-agnostic: recall_correct n/a |
+| semisyn:ai | 2 | SEMI-SYN | 3 | 1187 | 0.529 ± 0.111 [0.513, 0.546] | – | symbol-day | 0.307 (prevalence 0.0335) | 1.227 [0.914, 1.623] (1187 วัน) | – | 21 / 4239 | 0.373 | technique-agnostic: recall_correct n/a |
+| semisyn:ai | 10 | SEMI-SYN | 3 | 1187 | 0.885 ± 0.032 [0.872, 0.898] | – | symbol-day | 0.101 (prevalence 0.0335) | 11.225 [10.035, 12.555] (1187 วัน) | – | 28 / 5733 | 0.373 | technique-agnostic: recall_correct n/a |
+| semisyn:all | 0.1 | SEMI-SYN | 3 | 1187 | 0.011 ± 0.007 [0.008, 0.015] | 0.007 ± 0.005 [0.004, 0.010] | symbol-day | 0.114 (prevalence 0.0335) | 0.090 [0.057, 0.132] (1187 วัน) | – | 374 / 3430 | 0.696 |  |
+| semisyn:all | 0.5 | SEMI-SYN | 3 | 1187 | 0.077 ± 0.021 [0.066, 0.088] | 0.037 ± 0.024 [0.031, 0.044] | symbol-day | 0.201 (prevalence 0.0335) | 0.318 [0.251, 0.397] (1187 วัน) | – | 318 / 3081 | 0.696 |  |
+| semisyn:all | 2 | SEMI-SYN | 3 | 1187 | 0.547 ± 0.024 [0.528, 0.567] | 0.236 ± 0.013 [0.224, 0.249] | symbol-day | 0.281 (prevalence 0.0335) | 1.611 [1.385, 1.857] (1187 วัน) | – | 142 / 2053 | 0.696 |  |
+| semisyn:all | 10 | SEMI-SYN | 3 | 1187 | 0.949 ± 0.003 [0.940, 0.957] | 0.383 ± 0.013 [0.368, 0.397] | symbol-day | 0.142 (prevalence 0.0335) | 6.223 [5.676, 6.756] (1187 วัน) | – | 113 / 663 | 0.696 |  |
+| semisyn:rules | 0.1 | SEMI-SYN | 3 | 1187 | 0.003 ± 0.002 [0.002, 0.005] | 0.003 ± 0.002 [0.001, 0.005] | symbol-day | 0.067 (prevalence 0.0335) | 0.046 [0.026, 0.068] (1187 วัน) | – | 2278 / 3962 | 0.054 |  |
+| semisyn:rules | 0.5 | SEMI-SYN | 3 | 1187 | 0.130 ± 0.007 [0.116, 0.143] | 0.125 ± 0.007 [0.112, 0.137] | symbol-day | 0.247 (prevalence 0.0335) | 0.482 [0.379, 0.586] (1187 วัน) | – | 165 / 4543 | 0.054 |  |
+| semisyn:rules | 2 | SEMI-SYN | 3 | 1187 | 0.398 ± 0.009 [0.383, 0.413] | 0.390 ± 0.010 [0.376, 0.405] | symbol-day | 0.303 (prevalence 0.0335) | 1.265 [1.049, 1.492] (1187 วัน) | – | 131 / 4035 | 0.054 | τ saturated |
+| semisyn:rules | 10 | SEMI-SYN | 3 | 1187 | 0.398 ± 0.009 [0.383, 0.413] | 0.390 ± 0.010 [0.376, 0.405] | symbol-day | 0.303 (prevalence 0.0335) | 1.265 [1.049, 1.492] (1187 วัน) | – | 131 / 4035 | 0.054 | τ saturated |
+| semisyn:rules+stats | 0.1 | SEMI-SYN | 3 | 1187 | 0.005 ± 0.003 [0.003, 0.007] | 0.003 ± 0.002 [0.001, 0.005] | symbol-day | 0.055 (prevalence 0.0335) | 0.086 [0.053, 0.125] (1187 วัน) | – | 932 / 4222 | 0.722 |  |
+| semisyn:rules+stats | 0.5 | SEMI-SYN | 3 | 1187 | 0.047 ± 0.004 [0.038, 0.056] | 0.017 ± 0.002 [0.013, 0.022] | symbol-day | 0.161 (prevalence 0.0335) | 0.266 [0.202, 0.339] (1187 วัน) | – | 364 / 3880 | 0.722 |  |
+| semisyn:rules+stats | 2 | SEMI-SYN | 3 | 1187 | 0.709 ± 0.007 [0.691, 0.726] | 0.350 ± 0.016 [0.335, 0.366] | symbol-day | 0.334 (prevalence 0.0335) | 1.477 [1.222, 1.758] (1187 วัน) | – | 471 / 845 | 0.722 |  |
+| semisyn:rules+stats | 10 | SEMI-SYN | 3 | 1187 | 0.922 ± 0.004 [0.911, 0.933] | 0.388 ± 0.010 [0.374, 0.403] | symbol-day | 0.146 (prevalence 0.0335) | 5.587 [4.973, 6.210] (1187 วัน) | – | 108 / 634 | 0.722 |  |
+| semisyn:stats | 0.1 | SEMI-SYN | 3 | 1187 | 0.014 ± 0.002 [0.010, 0.020] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.154 (prevalence 0.0335) | 0.080 [0.047, 0.125] (1187 วัน) | – | 158 / 925 | 0.804 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
+| semisyn:stats | 0.5 | SEMI-SYN | 3 | 1187 | 0.111 ± 0.007 [0.097, 0.125] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.300 (prevalence 0.0335) | 0.264 [0.183, 0.369] (1187 วัน) | – | 278 / 903 | 0.804 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
+| semisyn:stats | 2 | SEMI-SYN | 3 | 1187 | 0.542 ± 0.006 [0.525, 0.557] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.473 (prevalence 0.0335) | 0.627 [0.461, 0.836] (1187 วัน) | – | 514 / 948 | 0.804 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
+| semisyn:stats | 10 | SEMI-SYN | 3 | 1187 | 0.833 ± 0.003 [0.819, 0.847] | 0.000 ± 0.000 [0.000, 0.000] | symbol-day | 0.142 (prevalence 0.0335) | 5.156 [4.517, 5.778] (1187 วัน) | – | 96 / 640 | 0.804 | recall_correct 0 จาก 401 symbol-day: ช่วงจริงอาจสูงถึงราว 1% (rule of three) |
+
+- ไม่นับ 200 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 ### ablation: all เทียบชุดย่อย (paired bootstrap, budget 2)
 
 | เทียบ | provenance | seeds | events | bootstrap unit (กลุ่ม) | ผลต่าง recall_any (all − X) [95 % CI] | อ่านว่า |
 |---|---|---|---|---|---|---|
-| all vs real_t001:rules+stats | REAL | 5 | 200 | event (200) | -0.006 [-0.039, 0.028] | ไม่มีนัยสำคัญ |
-| all vs real_t001:rules | REAL | 5 | 200 | event (200) | 0.334 [0.261, 0.414] | all ดีกว่า rules อย่างมีนัย |
-| all vs real_t001:stats | REAL | 5 | 200 | event (200) | 0.089 [0.054, 0.127] | all ดีกว่า stats อย่างมีนัย |
-| all vs real_t001:ai | REAL | 5 | 200 | event (200) | 0.089 [0.054, 0.130] | all ดีกว่า ai อย่างมีนัย |
-| all vs semisyn:rules+stats | SEMI-SYN | 5 | 1188 | symbol-day (401) | -0.157 [-0.177, -0.138] | rules+stats ดีกว่า all อย่างมีนัย |
-| all vs semisyn:rules | SEMI-SYN | 5 | 1188 | symbol-day (401) | 0.157 [0.137, 0.177] | all ดีกว่า rules อย่างมีนัย |
-| all vs semisyn:stats | SEMI-SYN | 5 | 1188 | symbol-day (401) | 0.010 [-0.005, 0.028] | ไม่มีนัยสำคัญ |
-| all vs semisyn:ai | SEMI-SYN | 5 | 1188 | symbol-day (401) | 0.033 [0.024, 0.042] | all ดีกว่า ai อย่างมีนัย |
+| all vs real_t001:rules+stats | REAL | 3 | 200 | event (200) | 0.043 [0.013, 0.078] | all ดีกว่า rules+stats อย่างมีนัย |
+| all vs real_t001:rules | REAL | 3 | 200 | event (200) | 0.143 [0.097, 0.195] | all ดีกว่า rules อย่างมีนัย |
+| all vs real_t001:stats | REAL | 3 | 200 | event (200) | 0.148 [0.105, 0.202] | all ดีกว่า stats อย่างมีนัย |
+| all vs real_t001:ai | REAL | 3 | 200 | event (200) | 0.137 [0.093, 0.185] | all ดีกว่า ai อย่างมีนัย |
+| all vs semisyn:rules+stats | SEMI-SYN | 3 | 1187 | symbol-day (401) | -0.161 [-0.179, -0.144] | rules+stats ดีกว่า all อย่างมีนัย |
+| all vs semisyn:rules | SEMI-SYN | 3 | 1187 | symbol-day (401) | 0.150 [0.127, 0.172] | all ดีกว่า rules อย่างมีนัย |
+| all vs semisyn:stats | SEMI-SYN | 3 | 1187 | symbol-day (401) | 0.005 [-0.011, 0.022] | ไม่มีนัยสำคัญ |
+| all vs semisyn:ai | SEMI-SYN | 3 | 1187 | symbol-day (401) | 0.019 [-0.001, 0.037] | ไม่มีนัยสำคัญ |
 
 - ผลต่าง > 0 แปลว่าชุดเต็ม (all) ตรวจพบมากกว่า; ผลต่าง < 0 แปลว่าชุดย่อยตรวจพบมากกว่า
 - เกณฑ์ (ทั้งสองทิศ): CI ล่างของผลต่าง > 0 และผลต่าง ≥ 0.02 (ห้ามใช้ CI ไม่ทับกันแทน)
 - REAL: สุ่มซ้ำทีละเหตุการณ์ด้วยดัชนีเดียวกันทั้งสองฝั่ง; SEMI-SYN: จับคู่ (seed, เหตุการณ์) ของแต่ละ seed แล้วสุ่มซ้ำทีละ symbol-day ด้วยดัชนีเดียวกันทั้งสองฝั่ง (ตัวประมาณแบบอัตราส่วนเดียวกับตาราง)
+- ไม่นับ 50 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 ## baselines
 
 | variant | budget | provenance | seeds | events | recall_any ± std [95% CI] | recall_correct ± std [95% CI] | bootstrap unit | precision (prevalence) | FA/symbol-day [95% CI] | FA/symbol-day hard [95% CI] | TTD median / p90 (s) | PR-AUC | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ai.autoencoder_trade | 0.1 | REAL | 5 | 200 | 0.505 ± 0.047 [0.445, 0.566] | – | event | 0.503 (prevalence 0.0017) | 0.110 | 0.660 | 40 / 127 | 0.154 | technique-agnostic: recall_correct n/a |
-| ai.autoencoder_trade | 0.5 | REAL | 5 | 200 | 0.598 ± 0.033 [0.536, 0.661] | – | event | 0.275 (prevalence 0.0017) | 0.429 | 3.160 | 34 / 94 | 0.154 | technique-agnostic: recall_correct n/a |
-| ai.autoencoder_trade | 2 | REAL | 5 | 200 | 0.650 ± 0.023 [0.588, 0.710] | – | event | 0.111 (prevalence 0.0017) | 1.556 | 11.300 | 21 / 83 | 0.154 | technique-agnostic: recall_correct n/a |
-| ai.autoencoder_trade | 10 | REAL | 5 | 200 | 0.820 ± 0.014 [0.772, 0.866] | – | event | 0.020 (prevalence 0.0017) | 12.396 | 26.230 | -1 / 39 | 0.154 | technique-agnostic: recall_correct n/a |
-| baseline.iforest | 0.1 | REAL | 5 | 200 | 0.601 ± 0.022 [0.538, 0.657] | – | event | 0.480 (prevalence 0.0017) | 0.135 | 0.050 | 10 / 63 | 0.253 | technique-agnostic: recall_correct n/a |
-| baseline.iforest | 0.5 | REAL | 5 | 200 | 0.753 ± 0.009 [0.693, 0.808] | – | event | 0.232 (prevalence 0.0017) | 0.624 | 0.130 | 6 / 30 | 0.253 | technique-agnostic: recall_correct n/a |
-| baseline.iforest | 2 | REAL | 5 | 200 | 0.808 ± 0.004 [0.752, 0.860] | – | event | 0.097 (prevalence 0.0017) | 2.066 | 0.650 | 0 / 20 | 0.253 | technique-agnostic: recall_correct n/a |
-| baseline.iforest | 10 | REAL | 5 | 200 | 0.862 ± 0.003 [0.812, 0.907] | – | event | 0.026 (prevalence 0.0017) | 10.023 | 5.290 | -80 / 12 | 0.253 | technique-agnostic: recall_correct n/a |
-| baseline.kk | 0.1 | REAL | 5 | 200 | 0.705 ± 0.000 [0.640, 0.770] | – | event | 0.391 (prevalence 0.0017) | 0.212 | 0.500 | 5 / 25 | 0.074 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.kk | 0.5 | REAL | 5 | 200 | 0.820 ± 0.000 [0.770, 0.870] | – | event | 0.231 (prevalence 0.0017) | 0.601 | 1.150 | -7 / 20 | 0.074 | τ saturated; deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.kk | 2 | REAL | 5 | 200 | 0.820 ± 0.000 [0.770, 0.870] | – | event | 0.231 (prevalence 0.0017) | 0.601 | 1.150 | -7 / 20 | 0.074 | τ saturated; deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.kk | 10 | REAL | 5 | 200 | 0.820 ± 0.000 [0.770, 0.870] | – | event | 0.231 (prevalence 0.0017) | 0.601 | 1.150 | -7 / 20 | 0.074 | τ saturated; deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.pca | 0.1 | REAL | 5 | 200 | 0.275 ± 0.000 [0.220, 0.335] | – | event | 0.556 (prevalence 0.0017) | 0.082 | 0.500 | 28 / 73 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.pca | 0.5 | REAL | 5 | 200 | 0.350 ± 0.000 [0.290, 0.415] | – | event | 0.297 (prevalence 0.0017) | 0.287 | 2.450 | 22 / 90 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.pca | 2 | REAL | 5 | 200 | 0.575 ± 0.000 [0.510, 0.640] | – | event | 0.114 (prevalence 0.0017) | 1.377 | 11.950 | 10 / 86 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.pca | 10 | REAL | 5 | 200 | 0.700 ± 0.000 [0.640, 0.760] | – | event | 0.031 (prevalence 0.0017) | 6.387 | 25.650 | 7 / 61 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| baseline.random | 0.1 | REAL | 5 | 200 | 0.002 ± 0.003 [0.000, 0.005] | – | event | 0.006 (prevalence 0.0017) | 0.112 | 0.110 | 92 / 92 | 0.002 | technique-agnostic: recall_correct n/a |
-| baseline.random | 0.5 | REAL | 5 | 200 | 0.003 ± 0.004 [0.000, 0.007] | – | event | 0.002 (prevalence 0.0017) | 0.538 | 0.500 | 186 / 260 | 0.002 | technique-agnostic: recall_correct n/a |
-| baseline.random | 2 | REAL | 5 | 200 | 0.011 ± 0.007 [0.005, 0.017] | – | event | 0.002 (prevalence 0.0017) | 2.157 | 1.990 | 137 / 250 | 0.002 | technique-agnostic: recall_correct n/a |
-| baseline.random | 10 | REAL | 5 | 200 | 0.049 ± 0.031 [0.036, 0.062] | – | event | 0.002 (prevalence 0.0017) | 10.211 | 9.880 | 99 / 261 | 0.002 | technique-agnostic: recall_correct n/a |
-| stat.robust_z | 0.1 | REAL | 5 | 200 | 0.545 ± 0.000 [0.480, 0.610] | – | event | 0.605 (prevalence 0.0017) | 0.097 | 0.550 | 7 / 40 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| stat.robust_z | 0.5 | REAL | 5 | 200 | 0.615 ± 0.000 [0.545, 0.675] | – | event | 0.362 (prevalence 0.0017) | 0.342 | 2.350 | 8 / 40 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| stat.robust_z | 2 | REAL | 5 | 200 | 0.645 ± 0.000 [0.575, 0.710] | – | event | 0.263 (prevalence 0.0017) | 0.574 | 3.350 | 7 / 32 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
-| stat.robust_z | 10 | REAL | 5 | 200 | 0.765 ± 0.000 [0.705, 0.820] | – | event | 0.035 (prevalence 0.0017) | 6.426 | 19.650 | 5 / 36 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| ai.autoencoder_trade | 0.1 | REAL | 3 | 200 | 0.527 ± 0.043 [0.467, 0.590] | – | event | 0.503 (prevalence 0.0017) | 0.109 [0.071, 0.158] (401 วัน) | 0.467 [0.100, 0.967] (20 วัน) | 40 / 126 | 0.157 | technique-agnostic: recall_correct n/a |
+| ai.autoencoder_trade | 0.5 | REAL | 3 | 200 | 0.613 ± 0.020 [0.550, 0.677] | – | event | 0.269 (prevalence 0.0017) | 0.431 [0.278, 0.643] (401 วัน) | 3.033 [0.950, 5.967] (20 วัน) | 31 / 82 | 0.157 | technique-agnostic: recall_correct n/a |
+| ai.autoencoder_trade | 2 | REAL | 3 | 200 | 0.662 ± 0.021 [0.598, 0.725] | – | event | 0.106 (prevalence 0.0017) | 1.623 [1.170, 2.185] (401 วัน) | 11.317 [5.500, 17.700] (20 วัน) | 19 / 73 | 0.157 | technique-agnostic: recall_correct n/a |
+| ai.autoencoder_trade | 10 | REAL | 3 | 200 | 0.823 ± 0.015 [0.775, 0.870] | – | event | 0.021 (prevalence 0.0017) | 12.214 [10.804, 13.742] (401 วัน) | 26.050 [17.132, 34.819] (20 วัน) | -1 / 43 | 0.157 | technique-agnostic: recall_correct n/a |
+| baseline.iforest | 0.1 | REAL | 3 | 200 | 0.600 ± 0.030 [0.538, 0.657] | – | event | 0.474 (prevalence 0.0017) | 0.138 [0.096, 0.187] (401 วัน) | 0.050 [0.000, 0.150] (20 วัน) | 9 / 62 | 0.253 | technique-agnostic: recall_correct n/a |
+| baseline.iforest | 0.5 | REAL | 3 | 200 | 0.757 ± 0.010 [0.695, 0.810] | – | event | 0.230 (prevalence 0.0017) | 0.640 [0.524, 0.776] (401 วัน) | 0.167 [0.000, 0.417] (20 วัน) | 6 / 30 | 0.253 | technique-agnostic: recall_correct n/a |
+| baseline.iforest | 2 | REAL | 3 | 200 | 0.810 ± 0.000 [0.755, 0.860] | – | event | 0.097 (prevalence 0.0017) | 2.064 [1.790, 2.349] (401 วัน) | 0.650 [0.167, 1.300] (20 วัน) | 0 / 20 | 0.253 | technique-agnostic: recall_correct n/a |
+| baseline.iforest | 10 | REAL | 3 | 200 | 0.862 ± 0.003 [0.812, 0.907] | – | event | 0.026 (prevalence 0.0017) | 10.085 [9.172, 11.082] (401 วัน) | 4.833 [3.500, 6.233] (20 วัน) | -84 / 10 | 0.253 | technique-agnostic: recall_correct n/a |
+| baseline.kk | 0.1 | REAL | 3 | 200 | 0.705 ± 0.000 [0.640, 0.770] | – | event | 0.391 (prevalence 0.0017) | 0.212 [0.150, 0.279] (401 วัน) | 0.500 [0.150, 0.950] (20 วัน) | 5 / 25 | 0.074 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.kk | 0.5 | REAL | 3 | 200 | 0.820 ± 0.000 [0.770, 0.870] | – | event | 0.231 (prevalence 0.0017) | 0.601 [0.494, 0.711] (401 วัน) | 1.150 [0.650, 1.700] (20 วัน) | -7 / 20 | 0.074 | τ saturated; deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.kk | 2 | REAL | 3 | 200 | 0.820 ± 0.000 [0.770, 0.870] | – | event | 0.231 (prevalence 0.0017) | 0.601 [0.494, 0.711] (401 วัน) | 1.150 [0.650, 1.700] (20 วัน) | -7 / 20 | 0.074 | τ saturated; deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.kk | 10 | REAL | 3 | 200 | 0.820 ± 0.000 [0.770, 0.870] | – | event | 0.231 (prevalence 0.0017) | 0.601 [0.494, 0.711] (401 วัน) | 1.150 [0.650, 1.700] (20 วัน) | -7 / 20 | 0.074 | τ saturated; deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.pca | 0.1 | REAL | 3 | 200 | 0.275 ± 0.000 [0.220, 0.335] | – | event | 0.556 (prevalence 0.0017) | 0.082 [0.030, 0.160] (401 วัน) | 0.500 [0.100, 1.101] (20 วัน) | 28 / 73 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.pca | 0.5 | REAL | 3 | 200 | 0.350 ± 0.000 [0.290, 0.415] | – | event | 0.297 (prevalence 0.0017) | 0.287 [0.157, 0.451] (401 วัน) | 2.450 [0.900, 4.252] (20 วัน) | 22 / 90 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.pca | 2 | REAL | 3 | 200 | 0.575 ± 0.000 [0.510, 0.640] | – | event | 0.114 (prevalence 0.0017) | 1.377 [0.920, 1.918] (401 วัน) | 11.950 [5.398, 19.351] (20 วัน) | 10 / 86 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.pca | 10 | REAL | 3 | 200 | 0.700 ± 0.000 [0.640, 0.760] | – | event | 0.031 (prevalence 0.0017) | 6.387 [5.516, 7.399] (401 วัน) | 25.650 [16.750, 35.052] (20 วัน) | 7 / 61 | 0.197 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| baseline.random | 0.1 | REAL | 3 | 200 | 0.003 ± 0.003 [0.000, 0.008] | – | event | 0.010 (prevalence 0.0017) | 0.123 [0.103, 0.142] (401 วัน) | 0.150 [0.050, 0.250] (20 วัน) | 92 / 92 | 0.002 | technique-agnostic: recall_correct n/a |
+| baseline.random | 0.5 | REAL | 3 | 200 | 0.005 ± 0.005 [0.000, 0.012] | – | event | 0.003 (prevalence 0.0017) | 0.542 [0.501, 0.584] (401 วัน) | 0.600 [0.417, 0.784] (20 วัน) | 186 / 260 | 0.002 | technique-agnostic: recall_correct n/a |
+| baseline.random | 2 | REAL | 3 | 200 | 0.015 ± 0.005 [0.007, 0.025] | – | event | 0.002 (prevalence 0.0017) | 2.189 [2.101, 2.269] (401 วัน) | 2.117 [1.766, 2.467] (20 วัน) | 160 / 261 | 0.002 | technique-agnostic: recall_correct n/a |
+| baseline.random | 10 | REAL | 3 | 200 | 0.065 ± 0.030 [0.045, 0.085] | – | event | 0.002 (prevalence 0.0017) | 10.156 [9.983, 10.319] (401 วัน) | 9.683 [8.900, 10.500] (20 วัน) | 103 / 263 | 0.002 | technique-agnostic: recall_correct n/a |
+| stat.robust_z | 0.1 | REAL | 3 | 200 | 0.545 ± 0.000 [0.480, 0.610] | – | event | 0.605 (prevalence 0.0017) | 0.097 [0.052, 0.152] (401 วัน) | 0.550 [0.100, 1.100] (20 วัน) | 7 / 40 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| stat.robust_z | 0.5 | REAL | 3 | 200 | 0.615 ± 0.000 [0.545, 0.675] | – | event | 0.362 (prevalence 0.0017) | 0.342 [0.224, 0.484] (401 วัน) | 2.350 [0.750, 4.300] (20 วัน) | 8 / 40 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| stat.robust_z | 2 | REAL | 3 | 200 | 0.645 ± 0.000 [0.575, 0.710] | – | event | 0.263 (prevalence 0.0017) | 0.574 [0.389, 0.813] (401 วัน) | 3.350 [1.150, 6.051] (20 วัน) | 7 / 32 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+| stat.robust_z | 10 | REAL | 3 | 200 | 0.765 ± 0.000 [0.705, 0.820] | – | event | 0.035 (prevalence 0.0017) | 6.426 [5.596, 7.260] (401 วัน) | 19.650 [12.649, 27.251] (20 วัน) | 5 / 36 | 0.269 | deterministic: CI from event bootstrap; technique-agnostic: recall_correct n/a |
+
+- ไม่นับ 120 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 ## ref_supervised
 
 | variant | budget | provenance | seeds | events | recall_any ± std [95% CI] | recall_correct ± std [95% CI] | bootstrap unit | precision (prevalence) | FA/symbol-day [95% CI] | FA/symbol-day hard [95% CI] | TTD median / p90 (s) | PR-AUC | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ref.supervised_rf | 0.1 | REAL | 5 | 200 | 0.631 ± 0.011 [0.563, 0.693] | – | event | 0.653 (prevalence 0.0017) | 0.079 | 0.080 | 13 / 81 | 0.354 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
-| ref.supervised_rf | 0.5 | REAL | 5 | 200 | 0.801 ± 0.002 [0.745, 0.853] | – | event | 0.306 (prevalence 0.0017) | 0.514 | 0.370 | 8 / 35 | 0.354 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
-| ref.supervised_rf | 2 | REAL | 5 | 200 | 0.851 ± 0.004 [0.802, 0.896] | – | event | 0.101 (prevalence 0.0017) | 2.121 | 1.610 | -8 / 19 | 0.354 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
-| ref.supervised_rf | 10 | REAL | 5 | 200 | 0.916 ± 0.002 [0.880, 0.955] | – | event | 0.028 (prevalence 0.0017) | 9.592 | 9.880 | -335 / 10 | 0.354 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
+| ref.supervised_rf | 0.1 | REAL | 3 | 200 | 0.625 ± 0.009 [0.558, 0.688] | – | event | 0.632 (prevalence 0.0017) | 0.081 [0.056, 0.109] (401 วัน) | 0.083 [0.000, 0.217] (20 วัน) | 13 / 80 | 0.358 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
+| ref.supervised_rf | 0.5 | REAL | 3 | 200 | 0.800 ± 0.000 [0.743, 0.850] | – | event | 0.306 (prevalence 0.0017) | 0.511 [0.432, 0.603] (401 วัน) | 0.317 [0.000, 0.850] (20 วัน) | 8 / 36 | 0.358 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
+| ref.supervised_rf | 2 | REAL | 3 | 200 | 0.850 ± 0.005 [0.802, 0.893] | – | event | 0.101 (prevalence 0.0017) | 2.125 [1.912, 2.353] (401 วัน) | 1.583 [0.817, 2.517] (20 วัน) | -9 / 18 | 0.358 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
+| ref.supervised_rf | 10 | REAL | 3 | 200 | 0.917 ± 0.003 [0.880, 0.955] | – | event | 0.028 (prevalence 0.0017) | 9.623 [9.125, 10.116] (401 วัน) | 9.867 [7.566, 11.967] (20 วัน) | -335 / 10 | 0.358 | supervised reference (uses labels); technique-agnostic: recall_correct n/a |
+
+- ไม่นับ 20 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 ## retrain_drift
 
 | variant | budget | provenance | seeds | events | recall_any ± std [95% CI] | recall_correct ± std [95% CI] | bootstrap unit | precision (prevalence) | FA/symbol-day [95% CI] | FA/symbol-day hard [95% CI] | TTD median / p90 (s) | PR-AUC | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| v1 | 0.1 | REAL | 5 | 94 | 0.594 ± 0.012 [0.489, 0.685] | 0.143 ± 0.014 [0.077, 0.211] | event | 0.384 (prevalence 0.0010) | 0.204 | – | 12 / 61 | 0.210 |  |
-| v1 | 0.5 | REAL | 5 | 94 | 0.696 ± 0.010 [0.598, 0.781] | 0.221 ± 0.020 [0.138, 0.306] | event | 0.138 (prevalence 0.0010) | 0.924 | – | 10 / 61 | 0.210 |  |
-| v1 | 2 | REAL | 5 | 94 | 0.760 ± 0.018 [0.670, 0.840] | 0.313 ± 0.010 [0.223, 0.409] | event | 0.043 (prevalence 0.0010) | 3.578 | – | 10 / 52 | 0.210 |  |
-| v1 | 10 | REAL | 5 | 94 | 0.823 ± 0.012 [0.740, 0.900] | 0.377 ± 0.006 [0.283, 0.475] | event | 0.016 (prevalence 0.0010) | 10.557 | – | 0 / 30 | 0.210 |  |
-| v1:ai | 0.1 | REAL | 5 | 94 | 0.540 ± 0.026 [0.443, 0.634] | – | event | 0.336 (prevalence 0.0010) | 0.236 | – | 50 / 197 | 0.120 | technique-agnostic: recall_correct n/a |
-| v1:ai | 0.5 | REAL | 5 | 94 | 0.660 ± 0.025 [0.560, 0.755] | – | event | 0.119 (prevalence 0.0010) | 1.064 | – | 42 / 163 | 0.120 | technique-agnostic: recall_correct n/a |
-| v1:ai | 2 | REAL | 5 | 94 | 0.721 ± 0.036 [0.632, 0.806] | – | event | 0.042 (prevalence 0.0010) | 3.578 | – | 26 / 108 | 0.120 | technique-agnostic: recall_correct n/a |
-| v1:ai | 10 | REAL | 5 | 94 | 0.872 ± 0.008 [0.800, 0.934] | – | event | 0.013 (prevalence 0.0010) | 13.148 | – | 0 / 30 | 0.120 | technique-agnostic: recall_correct n/a |
-| v2 | 0.1 | REAL | 5 | 94 | 0.572 ± 0.014 [0.470, 0.666] | 0.132 ± 0.010 [0.066, 0.202] | event | 0.394 (prevalence 0.0010) | 0.172 | – | 12 / 61 | 0.208 |  |
-| v2 | 0.5 | REAL | 5 | 94 | 0.687 ± 0.012 [0.589, 0.775] | 0.219 ± 0.018 [0.138, 0.304] | event | 0.142 (prevalence 0.0010) | 0.884 | – | 10 / 62 | 0.208 |  |
-| v2 | 2 | REAL | 5 | 94 | 0.774 ± 0.009 [0.681, 0.853] | 0.313 ± 0.006 [0.223, 0.409] | event | 0.043 (prevalence 0.0010) | 3.611 | – | 10 / 55 | 0.208 |  |
-| v2 | 10 | REAL | 5 | 94 | 0.832 ± 0.014 [0.753, 0.906] | 0.368 ± 0.006 [0.274, 0.466] | event | 0.018 (prevalence 0.0010) | 9.497 | – | 3 / 37 | 0.208 |  |
-| v2:ai | 0.1 | REAL | 5 | 94 | 0.483 ± 0.071 [0.389, 0.572] | – | event | 0.312 (prevalence 0.0010) | 0.210 | – | 69 / 191 | 0.106 | technique-agnostic: recall_correct n/a |
-| v2:ai | 0.5 | REAL | 5 | 94 | 0.623 ± 0.034 [0.523, 0.717] | – | event | 0.112 (prevalence 0.0010) | 1.054 | – | 46 / 171 | 0.106 | technique-agnostic: recall_correct n/a |
-| v2:ai | 2 | REAL | 5 | 94 | 0.728 ± 0.019 [0.634, 0.809] | – | event | 0.040 (prevalence 0.0010) | 3.763 | – | 32 / 117 | 0.106 | technique-agnostic: recall_correct n/a |
-| v2:ai | 10 | REAL | 5 | 94 | 0.881 ± 0.014 [0.817, 0.938] | – | event | 0.011 (prevalence 0.0010) | 15.121 | – | 2 / 43 | 0.106 | technique-agnostic: recall_correct n/a |
+| v1 | 0.1 | REAL | 3 | 94 | 0.532 ± 0.043 [0.436, 0.621] | 0.461 ± 0.078 [0.365, 0.553] | event | 0.422 (prevalence 0.0010) | 0.129 [0.092, 0.171] (368 วัน) | – | 27 / 91 | 0.212 |  |
+| v1 | 0.5 | REAL | 3 | 94 | 0.720 ± 0.012 [0.624, 0.805] | 0.660 ± 0.018 [0.560, 0.752] | event | 0.180 (prevalence 0.0010) | 0.678 [0.480, 0.909] (368 วัน) | – | 10 / 52 | 0.212 |  |
+| v1 | 2 | REAL | 3 | 94 | 0.809 ± 0.028 [0.723, 0.879] | 0.720 ± 0.012 [0.621, 0.809] | event | 0.052 (prevalence 0.0010) | 3.007 [2.455, 3.700] (368 วัน) | – | 10 / 43 | 0.212 |  |
+| v1 | 10 | REAL | 3 | 94 | 0.879 ± 0.006 [0.809, 0.943] | 0.766 ± 0.000 [0.670, 0.862] | event | 0.019 (prevalence 0.0010) | 8.784 [7.733, 9.972] (368 วัน) | – | 0 / 32 | 0.212 |  |
+| v1:ai | 0.1 | REAL | 3 | 94 | 0.535 ± 0.033 [0.436, 0.631] | – | event | 0.320 (prevalence 0.0010) | 0.264 [0.159, 0.379] (368 วัน) | – | 49 / 189 | 0.122 | technique-agnostic: recall_correct n/a |
+| v1:ai | 0.5 | REAL | 3 | 94 | 0.656 ± 0.034 [0.557, 0.752] | – | event | 0.123 (prevalence 0.0010) | 1.033 [0.737, 1.371] (368 วัน) | – | 43 / 163 | 0.122 | technique-agnostic: recall_correct n/a |
+| v1:ai | 2 | REAL | 3 | 94 | 0.713 ± 0.046 [0.621, 0.798] | – | event | 0.041 (prevalence 0.0010) | 3.576 [2.799, 4.448] (368 วัน) | – | 27 / 108 | 0.122 | technique-agnostic: recall_correct n/a |
+| v1:ai | 10 | REAL | 3 | 94 | 0.872 ± 0.011 [0.798, 0.933] | – | event | 0.013 (prevalence 0.0010) | 13.230 [11.905, 14.687] (368 วัน) | – | 1 / 30 | 0.122 | technique-agnostic: recall_correct n/a |
+| v2 | 0.1 | REAL | 3 | 94 | 0.504 ± 0.048 [0.408, 0.599] | 0.408 ± 0.033 [0.312, 0.496] | event | 0.419 (prevalence 0.0010) | 0.120 [0.084, 0.158] (368 วัน) | – | 62 / 163 | 0.208 |  |
+| v2 | 0.5 | REAL | 3 | 94 | 0.738 ± 0.006 [0.642, 0.823] | 0.674 ± 0.012 [0.574, 0.770] | event | 0.171 (prevalence 0.0010) | 0.697 [0.513, 0.915] (368 วัน) | – | 10 / 54 | 0.208 |  |
+| v2 | 2 | REAL | 3 | 94 | 0.801 ± 0.016 [0.713, 0.876] | 0.709 ± 0.012 [0.610, 0.798] | event | 0.050 (prevalence 0.0010) | 3.031 [2.498, 3.666] (368 วัน) | – | 10 / 41 | 0.208 |  |
+| v2 | 10 | REAL | 3 | 94 | 0.879 ± 0.006 [0.809, 0.940] | 0.762 ± 0.006 [0.670, 0.855] | event | 0.017 (prevalence 0.0010) | 10.094 [8.997, 11.329] (368 วัน) | – | 0 / 36 | 0.208 |  |
+| v2:ai | 0.1 | REAL | 3 | 94 | 0.504 ± 0.016 [0.404, 0.599] | – | event | 0.340 (prevalence 0.0010) | 0.188 [0.126, 0.254] (368 วัน) | – | 65 / 201 | 0.107 | technique-agnostic: recall_correct n/a |
+| v2:ai | 0.5 | REAL | 3 | 94 | 0.617 ± 0.038 [0.514, 0.709] | – | event | 0.109 (prevalence 0.0010) | 1.082 [0.765, 1.459] (368 วัน) | – | 44 / 173 | 0.107 | technique-agnostic: recall_correct n/a |
+| v2:ai | 2 | REAL | 3 | 94 | 0.720 ± 0.016 [0.628, 0.805] | – | event | 0.040 (prevalence 0.0010) | 3.716 [2.945, 4.584] (368 วัน) | – | 37 / 117 | 0.107 | technique-agnostic: recall_correct n/a |
+| v2:ai | 10 | REAL | 3 | 94 | 0.879 ± 0.016 [0.809, 0.940] | – | event | 0.011 (prevalence 0.0010) | 14.825 [13.404, 16.384] (368 วัน) | – | 3 / 42 | 0.107 | technique-agnostic: recall_correct n/a |
+
+- ไม่นับ 80 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 ## m1_fusion
 
@@ -1616,11 +1634,13 @@ labels (split 7fb702a841c5): eligible 477 of 601; dropped: out_of_period 0, cal_
 
 | baseline | provenance | seeds | events | diff recall_any (AE − baseline) | 95% CI | ผล |
 |---|---|---|---|---|---|---|
-| baseline.random | REAL | 5 | 200 | 0.639 | [0.575, 0.700] | AE ดีกว่าอย่างมีนัย |
-| baseline.kk | REAL | 5 | 200 | -0.170 | [-0.222, -0.121] | ไม่มีนัยสำคัญ |
-| baseline.iforest | REAL | 5 | 200 | -0.158 | [-0.208, -0.111] | ไม่มีนัยสำคัญ |
-| baseline.pca | REAL | 5 | 200 | 0.075 | [0.035, 0.122] | AE ดีกว่าอย่างมีนัย |
-| stat.robust_z | REAL | 5 | 200 | 0.005 | [-0.033, 0.043] | ไม่มีนัยสำคัญ |
+| baseline.random | REAL | 3 | 200 | 0.647 | [0.585, 0.710] | AE ดีกว่าอย่างมีนัย |
+| baseline.kk | REAL | 3 | 200 | -0.158 | [-0.210, -0.107] | ไม่มีนัยสำคัญ |
+| baseline.iforest | REAL | 3 | 200 | -0.148 | [-0.198, -0.100] | ไม่มีนัยสำคัญ |
+| baseline.pca | REAL | 3 | 200 | 0.087 | [0.043, 0.135] | AE ดีกว่าอย่างมีนัย |
+| stat.robust_z | REAL | 3 | 200 | 0.017 | [-0.022, 0.057] | ไม่มีนัยสำคัญ |
+
+- ไม่นับ 30 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 เกณฑ์: CI ล่าง > 0 และผลต่าง ≥ 0.02
 
@@ -1628,11 +1648,13 @@ labels (split 7fb702a841c5): eligible 477 of 601; dropped: out_of_period 0, cal_
 
 | comparison | champion → challenger | provenance | seeds | events | recall_any champion [95% CI] | recall_any challenger [95% CI] | diff (challenger − champion) | 95% CI | ผล |
 |---|---|---|---|---|---|---|---|---|---|
-| full stack (deployed) | v1 → v2 | REAL | 5 | 94 | 0.760 [0.670, 0.840] | 0.774 [0.681, 0.853] | 0.015 | [-0.006, 0.043] | ไม่ยอมรับ |
-| AE alone (diagnostic) | v1:ai → v2:ai | REAL | 5 | 94 | 0.721 [0.632, 0.806] | 0.728 [0.634, 0.809] | 0.006 | [-0.021, 0.040] | ไม่ยอมรับ |
+| full stack + AE | v1 → v2 | REAL | 3 | 94 | 0.809 [0.723, 0.879] | 0.801 [0.713, 0.876] | -0.007 | [-0.025, 0.011] | ไม่ยอมรับ |
+| AE alone (diagnostic) | v1:ai → v2:ai | REAL | 3 | 94 | 0.713 [0.621, 0.798] | 0.720 [0.628, 0.805] | 0.007 | [-0.025, 0.046] | ไม่ยอมรับ |
 
-- full stack (deployed): ไม่ยอมรับ challenger: ผลต่าง recall +0.015 (95% CI -0.006 ถึง 0.043) CI คร่อม 0
-- AE alone (diagnostic): ไม่ยอมรับ challenger: ผลต่าง recall +0.006 (95% CI -0.021 ถึง 0.040) CI คร่อม 0
+- full stack + AE: ไม่ยอมรับ challenger: ผลต่าง recall -0.007 (95% CI -0.025 ถึง 0.011) CI คร่อม 0
+  - ไม่นับ 10 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
+- AE alone (diagnostic): ไม่ยอมรับ challenger: ผลต่าง recall +0.007 (95% CI -0.025 ถึง 0.046) CI คร่อม 0
+  - ไม่นับ 10 run ของ config_hash เก่า (ใช้เฉพาะ config_hash ล่าสุด 9aff5e3482f2)
 
 challenger แทน champion เมื่อ CI ล่างของผลต่าง > 0 และผลต่าง ≥ 0.02 (bootstrap แบบจับคู่ข้ามเหตุการณ์ ใช้ดัชนีสุ่มซ้ำเดียวกันทั้งสองฝั่ง)
 
