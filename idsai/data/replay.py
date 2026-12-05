@@ -123,6 +123,11 @@ class Replayer:
         return self._speed
 
     @property
+    def paused(self) -> bool:
+        """pause() was called and no resume() since."""
+        return self._paused
+
+    @property
     def ended(self) -> bool:
         """The iterator ran out or was closed: nothing more will be delivered."""
         return self._ended

@@ -105,12 +105,14 @@ def health(state: AppState) -> dict[str, Any]:
     """Auditor checks over what the app really has; a check without data is `warn`, never `ok`.
 
     For the dashboard's top bar it also carries `event_us` (the replayer's cursor; None without
-    one, where the bars carry the clock) and `budget_per_symbol_day`; for the alert detail the
+    one, where the bars carry the clock), the replay bar's `replay_speed` and `replay_paused` (None
+    without a replayer) and `budget_per_symbol_day`; for the alert detail the
     `agreement` thresholds: `agreement_p` (rule and stat layers), `agreement_p_ai` (the `ai`
     layer: lower under `chief.ai_mode: shift`, 0.0 under `exclude`) and `agreement_layers` (how
     many layers can agree), from the running Chief, else from the config.
     """
     pipe = state.pipeline
+    rp = state.replayer
     inputs: dict[str, dict[str, Any]] = {}
     missing: list[Check] = []
     samples = list(pipe.latency_ms) if pipe is not None else []
@@ -134,7 +136,9 @@ def health(state: AppState) -> dict[str, Any]:
             "checks": [c.model_dump() for c in full.checks],
             "late_trades": None if pipe is None else pipe.late_trades(),
             "dropped": {} if state.bus is None else dict(state.bus.dropped),
-            "event_us": None if state.replayer is None else state.replayer.cursor_us,
+            "event_us": None if rp is None else rp.cursor_us,
+            "replay_speed": None if rp is None else rp.speed,
+            "replay_paused": None if rp is None else rp.paused,
             "agreement_p": state.cfg.chief.agreement_p,
             "agreement_p_ai": agree_ai,
             "agreement_layers": agree_layers,

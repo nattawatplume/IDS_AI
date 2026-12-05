@@ -462,6 +462,21 @@ def test_health_carries_event_clock_and_budget_for_the_top_bar(client, env):
         assert c.get("/api/health").json()["event_us"] is None  # live: the bars carry the clock
 
 
+def test_health_carries_the_replay_speed_and_pause_for_the_replay_bar(client, env):
+    h = client.get("/api/health").json()
+    assert h["replay_speed"] == env.replayer.speed and h["replay_paused"] is False
+    env.replayer.set_speed(10)
+    env.replayer.pause()
+    h = client.get("/api/health").json()
+    assert h["replay_speed"] == 10 and h["replay_paused"] is True
+    env.replayer.resume()
+    assert client.get("/api/health").json()["replay_paused"] is False
+    st = AppState(env.cfg, env.store, "live", None, None, Auditor(env.cfg), symbols=[SYM])
+    with TestClient(create_app(st)) as c:
+        h = c.get("/api/health").json()  # no replayer: nothing is claimed
+        assert h["replay_speed"] is None and h["replay_paused"] is None
+
+
 def test_warmup_is_decided_by_the_slowest_symbol(client, env):
     for slow in (SYM, "OTHERBTC"):
         env.pipe.samples_by = {slow: 3}
