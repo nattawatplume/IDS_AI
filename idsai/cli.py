@@ -1494,6 +1494,11 @@ def cmd_serve(args: argparse.Namespace, cfg: Settings) -> int:
         state.telegram = TelegramService.from_env(store, auth_enabled=state.auth_enabled)
         if state.telegram is not None:
             _say("เปิดการแจ้งเตือน Telegram แล้ว")
+        from idsai.product.news import NewsService
+
+        state.news = NewsService.from_env()  # None without CRYPTOPANIC_TOKEN: no news, no log
+        if state.news is not None:
+            _say("เปิดป้ายข่าว (CryptoPanic) แล้ว")
         store.purge_sessions(_now_us())
         app = create_app(state, allowed_hosts=allowed_hosts(host, args.public_host))
         _say(f"เปิดที่ http://{host if ':' not in host else f'[{host}]'}:{port} (กด Ctrl+C เพื่อหยุด)")

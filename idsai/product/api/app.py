@@ -76,6 +76,7 @@ from idsai.product.auth import (
 from idsai.product.check import check as check_coin
 from idsai.product.check import coin_history, now_us_of
 from idsai.product.explainer import explain, history_line
+from idsai.product.news import currency_of
 from idsai.product.notify.telegram import PREF_KEY as TG_PREF_KEY
 from idsai.product.outcomes import TRACK_LIMIT, track_record
 
@@ -710,6 +711,21 @@ def create_app(state: AppState, allowed_hosts: list[str] | None = None) -> FastA
         tau = None if state.pipeline is None else state.pipeline.chief.tau
         return _json(
             check_coin(state.store, symbol, state.pipeline, tau, state.cfg.features.stride_s)
+        )
+
+    # ---- phase 3.2: news tags, context only; never read by the detection ----
+
+    @app.get("/api/symbols/{symbol}/news", dependencies=signed)
+    async def symbol_news(symbol: str):
+        known_symbol(symbol)
+        if state.news is None:
+            return _json({"enabled": False, "currency": None, "items": []})
+        return _json(
+            {
+                "enabled": True,
+                "currency": currency_of(symbol),
+                "items": await state.news.headlines(symbol),
+            }
         )
 
     # ---- phase 2.3: the track record ----

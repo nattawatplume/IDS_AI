@@ -12,6 +12,8 @@ services:
         sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      - key: CRYPTOPANIC_TOKEN
+        sync: false
       - key: IDSAI_PUBLIC_URL
         sync: false
       - key: IDSAI_MODE

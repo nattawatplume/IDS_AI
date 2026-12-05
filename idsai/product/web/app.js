@@ -2140,6 +2140,73 @@ function historyNote(a) {
   return el("p", { class: "small muted history-note" }, a.history_th, el("span", { class: "history-src" }, ` ${HISTORY_SOURCE}`));
 }
 
+// ---- phase 3.2: news tags. Headlines of the coin from CryptoPanic, shown as context only: they never
+// feed the detection and are not the reason for the alert. Titles are untrusted: text nodes only, and
+// a link only when it is http(s). The box stays hidden while the feature is off or there is no news.
+const NEWS_TH = {
+  title: "ข่าวล่าสุดของเหรียญนี้",
+  note: "หัวข่าวล่าสุดตอนนี้จากแหล่งข่าวภายนอก ให้ดูเป็นบริบทเท่านั้น ไม่ใช่เหตุผลของการเตือน ระบบตรวจจากรูปแบบการซื้อขายอย่างเดียว ไม่ได้อ่านข่าว",
+  advice: "ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุน",
+};
+
+// "5 นาทีที่แล้ว" from a time in µs and now in ms (news is wall-clock time, not the replay clock)
+function relTimeTh(us, nowMs) {
+  if (!isNum(us) || !isNum(nowMs)) return "";
+  const s = Math.max(0, Math.floor((nowMs - us / 1000) / 1000));
+  if (s < 60) return "เมื่อสักครู่";
+  if (s < 3600) return `${Math.floor(s / 60)} นาทีที่แล้ว`;
+  if (s < 86400) return `${Math.floor(s / 3600)} ชั่วโมงที่แล้ว`;
+  return `${Math.floor(s / 86400)} วันที่แล้ว`;
+}
+
+function safeLink(url) {
+  return typeof url === "string" && /^https?:\/\/[^\s]+$/i.test(url) ? url : null;
+}
+
+// the news card, or null when the answer has nothing to show
+function newsCard(res, nowMs) {
+  if (!res || res.enabled !== true || !Array.isArray(res.items)) return null;
+  const rows = res.items.filter((n) => n && typeof n.title === "string" && n.title);
+  if (!rows.length) return null;
+  return hudMark(
+    el(
+      "div",
+      { class: "card hud news-card" },
+      hudHead("LOG · NEWS", false),
+      el("h3", {}, NEWS_TH.title),
+      el(
+        "ul",
+        { class: "news-list" },
+        rows.map((n) => {
+          const href = safeLink(n.url);
+          const meta = [typeof n.source === "string" ? n.source : "", relTimeTh(n.published_us, nowMs)].filter(Boolean).join(" · ");
+          return el(
+            "li",
+            {},
+            href ? el("a", { href, target: "_blank", rel: "noopener noreferrer" }, n.title) : el("span", {}, n.title),
+            meta ? el("span", { class: "small muted news-meta" }, ` ${meta}`) : null,
+          );
+        }),
+      ),
+      el("p", { class: "small muted" }, NEWS_TH.note),
+      el("p", { class: "small muted" }, NEWS_TH.advice),
+    ),
+  );
+}
+
+// fills `slot` after the page is drawn; any failure leaves it empty
+async function loadNews(slot, symbol) {
+  let res;
+  try {
+    res = await api(`/api/symbols/${encodeURIComponent(symbol)}/news`);
+  } catch (e) {
+    return;
+  }
+  if (!slot.isConnected) return; // another alert or page was opened meanwhile
+  const card = newsCard(res, Date.now());
+  if (card) clear(slot).appendChild(card);
+}
+
 async function showAlert(id) {
   const box = clear($("alert-detail"));
   destroyDetailChart();
@@ -2203,6 +2270,10 @@ async function showAlert(id) {
       ),
     )),
   );
+
+  const newsSlot = el("div", { class: "news-slot" });
+  box.appendChild(newsSlot);
+  loadNews(newsSlot, a.symbol); // after the page is drawn: the alert never waits on news
 
   box.appendChild(
     feedbackCard(a, (rows) => {
@@ -4337,6 +4408,8 @@ if (typeof document !== "undefined") {
   // node (tests only): the pure helpers
   module.exports = {
     hudMark,
+    newsCard,
+    relTimeTh,
     snapshotAlerts,
     matchesInjection,
     eligibleForRun,
@@ -4412,6 +4485,7 @@ if (typeof document !== "undefined") {
     setTickerState: (o) => Object.assign(state, o),
     // every Thai UI string table: the copy guard in the tests reads these
     copyTables: () => ({
+      NEWS_TH,
       SEVERITY_TH,
       STATUS_TH,
       CHECK_TH,
