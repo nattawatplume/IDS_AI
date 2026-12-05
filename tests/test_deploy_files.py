@@ -163,6 +163,10 @@ def test_dockerfile_two_stages():
         "ENV POLARS_MAX_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
         in runtime
     )
+    # the build stage trains too: bounded pools keep it under Render's 8 GB build limit
+    threads = "ENV POLARS_MAX_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
+    assert threads in build
+    assert build.index(threads) < build.index("idsai demo-pack")
     assert "deploy/start.sh" in runtime
 
 

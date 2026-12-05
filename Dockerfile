@@ -17,6 +17,10 @@ COPY --chown=user . .
 RUN uv sync --frozen --no-dev --no-group train
 
 ENV PATH=/home/user/app/.venv/bin:$PATH
+# Render's build box has many cores: each polars/BLAS thread adds ~90 MB to `train --profile live`
+# (16 threads 1.76 GB vs 1 thread 0.37 GB locally, same time), so an unbounded pool ran past the
+# 8 GB build limit. One thread per pool, as at runtime; results unchanged.
+ENV POLARS_MAX_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 # Sapienza labels only (hu_pd_logs.tsv is never in the image), then train the demo bundle
 # and the live bundle (BTC, SOL, DOGE, PEPE; the last published days). A failed live step does not
