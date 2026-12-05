@@ -160,7 +160,7 @@ const state = {
   alertsFailed: false, // the first /api/alerts failed: the hero says the status could not be read
   alertsLoaded: false, // the first /api/alerts answered: before it, a count is not yet the real one
   hero: null, // the last heroStatus shown: the DOM is touched only when it changes
-  speed: null, // the speed chip the server last accepted
+  speed: null, // the replay speed the server last reported (health) or accepted (a chip); null until then
   layersOpen: false,
   me: null, // GET /api/me: { username, display_name, role, auth_enabled, prefs }
   started: false, // the data boot (symbols, series, alerts, websocket) has run
@@ -1080,6 +1080,7 @@ function setLive(on) {
 function renderHealth(h) {
   state.health = h;
   setMode(h.mode);
+  applyReplayState(h);
   if (isNum(h.event_us)) $("clock").textContent = fmtThaiTime(h.event_us, true);
   else if (isNum(state.lastBarUs)) $("clock").textContent = fmtThaiTime(state.lastBarUs, true);
   renderReplayClock(eventNowUs());
@@ -1351,7 +1352,7 @@ function renderReplayClock(now) {
     return;
   }
   clock.textContent = `เวลาในข้อมูล ${fmtThaiTime(now, true)}`;
-  clock.title = fmtUs(now);
+  clock.title = `เวลาไทย ${fmtThaiDateTime(now)}`; // the date too; UTC stays in the folded details
   const th = now + TH_OFFSET_US;
   const day = (((th % DAY_US) + DAY_US) % DAY_US) / DAY_US;
   fill.style.width = `${(day * 100).toFixed(2)}%`;
@@ -1779,6 +1780,15 @@ function renderPlayButton() {
   const label = playing ? "หยุดชั่วคราว" : "เล่นต่อ";
   btn.setAttribute("aria-label", label);
   if (can("analyst")) btn.title = `${label} (กดแป้นเว้นวรรค)`;
+}
+
+// the replay bar follows what the server reports: its speed and whether it is paused (also a
+// pause by another analyst); a field the server did not send changes nothing
+function applyReplayState(h) {
+  if (isNum(h.replay_speed)) state.speed = h.replay_speed;
+  if (typeof h.replay_paused === "boolean") state.replaying = !h.replay_paused;
+  renderPlayButton();
+  renderSpeedChips();
 }
 
 function renderSpeedChips() {
@@ -4445,6 +4455,8 @@ if (typeof document !== "undefined") {
     getBootError: () => state.bootError,
     playToggleAction,
     noteReplayAction,
+    applyReplayState,
+    renderReplayClock,
     getReplaying: () => state.replaying,
     PAGE_ORDER,
     DEFAULT_ROUTE,

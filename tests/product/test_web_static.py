@@ -3190,6 +3190,51 @@ def test_footer_link_is_hidden_outside_the_app_and_queues_nothing(tmp_path):
     _run_dom(tmp_path, "false", FOOTER_BODY)
 
 
+REPLAY_BAR_BODY = r"""
+const chip = (c) => Object.assign(new FakeNode("button"), { dataset: { speed: String(c.v) } });
+const chips = m.SPEED_CHIPS.map(chip);
+document.getElementById("replay-bar").querySelectorAll = () => chips;
+const on = (c) => c.getAttribute("aria-pressed") === "true";
+const pressed = () => chips.filter(on).map((c) => c.dataset.speed);
+const play = document.getElementById("btn-play");
+// before the server says anything, no chip is claimed
+assert.strictEqual(m.getState().speed, null);
+// a paused replay at 10x, as health reports it on load
+m.applyReplayState({ replay_speed: 10, replay_paused: true });
+assert.deepStrictEqual(pressed(), ["10"]);
+assert.strictEqual(play.textContent, "▶");
+assert.strictEqual(m.getReplaying(), false);
+// a health without the fields (live, no replayer) changes nothing
+m.applyReplayState({ replay_speed: null, replay_paused: null });
+assert.deepStrictEqual(pressed(), ["10"]);
+assert.strictEqual(play.textContent, "▶");
+// running at max speed (0), then at a speed no chip offers: no chip is invented
+m.applyReplayState({ replay_speed: 0, replay_paused: false });
+assert.deepStrictEqual(pressed(), ["0"]);
+assert.strictEqual(play.textContent, "❚❚");
+m.applyReplayState({ replay_speed: 30, replay_paused: false });
+assert.deepStrictEqual(pressed(), []);
+// the replay clock: Thai time in its text and its tooltip, never UTC
+const at = Date.UTC(2021, 0, 18, 16, 30, 5) * 1000; // 23:30:05 Thai time
+m.renderReplayClock(at);
+const clock = document.getElementById("replay-clock");
+assert.strictEqual(clock.textContent, "เวลาในข้อมูล 23:30:05 น.");
+assert.strictEqual(clock.title, "เวลาไทย 18/01/2021 23:30 น.");
+assert.ok(!clock.title.includes("UTC"), clock.title);
+console.log("ok");
+"""
+
+
+def test_replay_bar_shows_the_server_speed_and_pause_and_thai_clock(tmp_path):
+    _run_dom(tmp_path, "false", REPLAY_BAR_BODY)
+    js = text("app.js")
+    body = js[js.index("function renderHealth(") : js.index("function renderHealthCard(")]
+    assert body.index("setMode(h.mode);") < body.index("applyReplayState(h);")  # the server wins
+    clock = js[js.index("function renderReplayClock(") :]
+    clock = clock[: clock.index("\n}\n")]
+    assert "fmtUs(" not in clock  # no UTC string anywhere on the plain replay bar
+
+
 def test_user_menu_keeps_its_visible_name_and_utc_stays_out_of_plain_tooltips():
     html = text("index.html")
     summary = re.search(r'<details id="user-chip".*?</summary>', html, re.S).group(0)
