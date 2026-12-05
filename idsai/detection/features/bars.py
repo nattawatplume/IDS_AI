@@ -1,4 +1,5 @@
-"""Trades -> 1 s bars: `trades_to_bars` (batch) and `BarBuilder` (stream), identical rows.
+"""Trades -> 1 s bars: `trades_to_bars` (batch; `trades_to_bars_chunked` reads it a chunk at a
+time) and `BarBuilder` (stream), identical rows.
 
 A bar is indexed by its start `t_us` (a multiple of 1 s) and aggregates the trades with
 `t_us <= ts_us < t_us + 1 s`. Float sums are accumulated sequentially in `(ts_us, trade_id)`
@@ -7,6 +8,8 @@ trade produces bit-identical bars.
 """
 
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -17,6 +20,7 @@ from idsai.contracts.events import Trade
 S_US = 1_000_000
 PINGPONG_MAX_GAP_US = 50_000
 ROUND_TOL = 1e-9
+BARS_CHUNK_S = 3600  # trades_to_bars_chunked: seconds of trades read per step (BTC: ~1M/h)
 
 BARS: pl.Schema = pl.Schema(
     {
@@ -59,13 +63,75 @@ def trades_to_bars(trades: pl.DataFrame, symbol: str, start_us: int, end_us: int
     `pingpong` = consecutive trade pairs (counted in the second of the later trade) with equal
     qty and price, opposite taker side and `dts <= 50 ms`; `n_round` = trades with a round qty.
     """
+    n_sec = _check_range(start_us, end_us)
+    if n_sec == 0:
+        return pl.DataFrame(schema=BARS)
+    cols, _ = _bar_columns(trades, symbol, start_us, n_sec, None, float("nan"))
+    return _bars_frame(symbol, start_us, n_sec, [cols])
+
+
+def trades_to_bars_chunked(
+    read: Callable[[int, int], pl.DataFrame],
+    symbol: str,
+    start_us: int,
+    end_us: int,
+    chunk_s: int = BARS_CHUNK_S,
+) -> pl.DataFrame:
+    """`trades_to_bars(read(start_us, end_us), symbol, start_us, end_us)`, bit for bit, holding
+    only `chunk_s` seconds of trades in memory at a time.
+
+    `read(a, b)` returns the trades of `[a, b)` (whole seconds). Chunks are independent per second
+    except for two carries, both applied here: the close of the last traded second (OHLC of the
+    empty seconds that open a chunk) and the last trade (a pingpong pair across a chunk edge).
+    """
+    n_sec = _check_range(start_us, end_us)
+    if not (isinstance(chunk_s, int) and chunk_s > 0):
+        raise ValueError(f"chunk_s must be a positive int, got {chunk_s!r}")
+    if n_sec == 0:
+        return pl.DataFrame(schema=BARS)
+    parts = []
+    prev: _Edge | None = None
+    close = float("nan")
+    for a in range(start_us, end_us, chunk_s * S_US):
+        b = min(a + chunk_s * S_US, end_us)
+        cols, prev = _bar_columns(read(a, b), symbol, a, (b - a) // S_US, prev, close)
+        close = cols["close"][-1]
+        parts.append(cols)
+    return _bars_frame(symbol, start_us, n_sec, parts)
+
+
+@dataclass(frozen=True)
+class _Edge:
+    """The last trade folded so far (what a pingpong pair needs of the earlier trade)."""
+
+    ts_us: int
+    price: float
+    qty: float
+    is_buy: bool
+
+
+def _check_range(start_us: int, end_us: int) -> int:
     if start_us % S_US or end_us % S_US:
         raise ValueError("start_us and end_us must be multiples of 1 s")
     if end_us < start_us:
         raise ValueError("end_us must be >= start_us")
-    n_sec = (end_us - start_us) // S_US
-    if n_sec == 0:
-        return pl.DataFrame(schema=BARS)
+    return (end_us - start_us) // S_US
+
+
+def _bar_columns(
+    trades: pl.DataFrame,
+    symbol: str,
+    start_us: int,
+    n_sec: int,
+    prev: _Edge | None,
+    prev_close: float,
+) -> tuple[dict[str, np.ndarray], _Edge | None]:
+    """The BARS columns (but symbol, t_us) of `n_sec` seconds from `start_us`, and the last trade.
+
+    `prev` is the trade before `start_us` and `prev_close` the close of the last traded second
+    before it (NaN: none), so consecutive ranges join into the bars of their union.
+    """
+    end_us = start_us + n_sec * S_US
     df = trades.filter(
         (pl.col("symbol") == symbol) & (pl.col("ts_us") >= start_us) & (pl.col("ts_us") < end_us)
     ).sort(["ts_us", "trade_id"])
@@ -79,6 +145,7 @@ def trades_to_bars(trades: pl.DataFrame, symbol: str, start_us: int, end_us: int
     qty = df["qty"].to_numpy().astype(np.float64, copy=False)
     quote = df["quote_qty"].to_numpy().astype(np.float64, copy=False)
     is_buy = (side == "buy").to_numpy()
+    del df, side
     sec = (ts - start_us) // S_US
 
     n_trades = np.bincount(sec, minlength=n_sec).astype(np.int64)
@@ -103,7 +170,7 @@ def trades_to_bars(trades: pl.DataFrame, symbol: str, start_us: int, end_us: int
         lo[s_u] = np.minimum.reduceat(price, first)
     has = n_trades > 0
     last_idx = np.maximum.accumulate(np.where(has, np.arange(n_sec), -1))
-    filled = np.where(last_idx >= 0, c[np.maximum(last_idx, 0)], np.nan)
+    filled = np.where(last_idx >= 0, c[np.maximum(last_idx, 0)], prev_close)
     o = np.where(has, o, filled)
     h = np.where(has, h, filled)
     lo = np.where(has, lo, filled)
@@ -123,25 +190,46 @@ def trades_to_bars(trades: pl.DataFrame, symbol: str, start_us: int, end_us: int
         pingpong = np.bincount(sec[1:][pp], minlength=n_sec)
     else:
         pingpong = np.zeros(n_sec, dtype=np.int64)
+    if (
+        len(ts)
+        and prev is not None
+        and qty[0] == prev.qty
+        and price[0] == prev.price
+        and bool(is_buy[0]) != prev.is_buy
+        and ts[0] - prev.ts_us <= PINGPONG_MAX_GAP_US
+    ):
+        pingpong[sec[0]] += 1
     n_round = np.bincount(sec[is_round_qty(qty)], minlength=n_sec)
 
+    if len(ts):
+        prev = _Edge(int(ts[-1]), float(price[-1]), float(qty[-1]), bool(is_buy[-1]))
+    cols = {
+        "n_trades": n_trades,
+        "buy_quote": buy_quote,
+        "sell_quote": sell_quote,
+        "quote_vol": quote_vol,
+        "open": o,
+        "high": h,
+        "low": lo,
+        "close": c,
+        "rush_orders": rush.astype(np.int64),
+        "max_trade_quote": max_q,
+        "pingpong": pingpong.astype(np.int64),
+        "n_round": n_round.astype(np.int64),
+        "sell_rush_orders": sell_rush.astype(np.int64),
+    }
+    return cols, prev
+
+
+def _bars_frame(
+    symbol: str, start_us: int, n_sec: int, parts: list[dict[str, np.ndarray]]
+) -> pl.DataFrame:
+    cols = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     return pl.DataFrame(
         {
             "symbol": [symbol] * n_sec,
             "t_us": start_us + np.arange(n_sec, dtype=np.int64) * S_US,
-            "n_trades": n_trades,
-            "buy_quote": buy_quote,
-            "sell_quote": sell_quote,
-            "quote_vol": quote_vol,
-            "open": o,
-            "high": h,
-            "low": lo,
-            "close": c,
-            "rush_orders": rush.astype(np.int64),
-            "max_trade_quote": max_q,
-            "pingpong": pingpong.astype(np.int64),
-            "n_round": n_round.astype(np.int64),
-            "sell_rush_orders": sell_rush.astype(np.int64),
+            **cols,
         },
         schema=BARS,
     )

@@ -296,11 +296,12 @@ class Store:
         ]
         if not paths:
             return empty(TRADES)
+        # sorted after collect: a sort inside the lazy scan commits GBs even for a small range
         out = (
             pl.scan_parquet(paths)
             .filter((pl.col("ts_us") >= start_us) & (pl.col("ts_us") < end_us))
-            .sort(["ts_us", "trade_id"])
             .collect()
+            .sort(["ts_us", "trade_id"])
         )
         return conform(out, TRADES)
 
