@@ -1,0 +1,102 @@
+import asyncio
+import json
+import math
+
+import pytest
+
+from idsai.product.chat.context import ChatContext, build_context, context_json
+from idsai.product.explainer.template import allowed_numbers
+from tests.product.chat.conftest import SYM
+
+
+def bc(*a):
+    return asyncio.run(build_context(*a))
+
+
+def _finite_numbers(x):
+    if isinstance(x, bool):
+        return
+    if isinstance(x, (int, float)):
+        if math.isfinite(x):
+            yield float(x)
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from _finite_numbers(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _finite_numbers(v)
+
+
+def test_overview_lists_recent_alerts(chat_state):
+    ctx = bc(chat_state, "overview", None, None)
+    assert isinstance(ctx, ChatContext)
+    alerts = ctx.data["alerts"]
+    assert 0 < len(alerts) <= 5
+    assert all(isinstance(a["time_th"], str) and "น." in a["time_th"] for a in alerts)
+    assert ctx.sources and all(s["kind"] == "alert" for s in ctx.sources)
+    assert all(s["label_th"] and s["id"] for s in ctx.sources)
+
+
+def test_alert_context_has_explanation_and_allowed_numbers(chat_state):
+    alert = chat_state.store.get_alert("a1")
+    ctx = bc(chat_state, "alert", None, "a1")
+    assert ctx.data["alert"]["explanation"]
+    assert set(allowed_numbers(alert)) <= set(ctx.allowed)
+    assert ctx.symbol == SYM
+    assert {"kind": "alert", "id": "a1"}.items() <= ctx.sources[0].items()
+
+
+def test_unknown_alert_id_is_ignored(chat_state):
+    ctx = bc(chat_state, "alert", None, "nope")
+    assert "alert" not in ctx.data
+
+
+def test_coin_context_includes_history_and_check(chat_state):
+    ctx = bc(chat_state, "coin", SYM, None)
+    assert "history" in ctx.data and "check" in ctx.data
+    assert ctx.data["history"]["d30"] >= 1
+    assert set(_finite_numbers(ctx.data)) <= set(ctx.allowed)
+    assert 3.5 in ctx.allowed
+    assert {s["kind"] for s in ctx.sources} >= {"coin", "check"}
+
+
+def test_advice_with_symbol_points_to_check(chat_state):
+    ctx = bc(chat_state, "advice", SYM, None)
+    assert "check" in ctx.data
+
+
+def test_other_is_light_overview(chat_state):
+    ctx = bc(chat_state, "other", None, None)
+    assert "alerts" in ctx.data
+
+
+def test_learn_has_taxonomy(chat_state):
+    ctx = bc(chat_state, "learn", None, None)
+    assert any(t["id"] == "MM-T001" and t["name_th"] for t in ctx.data["taxonomy"])
+
+
+def test_other_adds_track_record(chat_state):
+    ctx = bc(chat_state, "other", None, None)
+    assert "track" in ctx.data
+    assert any(s["kind"] == "track" for s in ctx.sources)
+
+
+class FakeNews:
+    async def headlines(self, symbol):
+        return [{"title": "t1", "url": "u"}, {"title": "t2", "url": "u"}]
+
+
+def test_news_only_when_service_present(chat_state):
+    chat_state.news = None
+    assert "news" not in bc(chat_state, "coin", SYM, None).data
+    chat_state.news = FakeNews()
+    ctx = bc(chat_state, "coin", SYM, None)
+    assert len(ctx.data["news"]) == 2
+
+
+@pytest.mark.parametrize("limit", [500, 1200])
+def test_context_json_respects_limit(chat_state, limit):
+    ctx = bc(chat_state, "overview", None, None)
+    out = context_json(ctx, limit)
+    assert len(out) <= limit
+    json.loads(out)
