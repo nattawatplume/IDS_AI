@@ -180,3 +180,10 @@ def test_error_note_on_provider_failure_and_guard_reject(chat_state):
         assert r.mode == "fallback" and _NOTES["error"] in r.reply
     r = ask(ChatService(None, ChatLimiter()), chat_state)
     assert _NOTES["error"] not in r.reply
+
+
+def test_system_prompt_is_short_and_not_bare_no_data():
+    from idsai.product.chat.service import SYSTEM_PROMPT_TH
+
+    assert len(SYSTEM_PROMPT_TH.split()) <= 120
+    assert "อย่าตอบแค่ว่าไม่มีข้อมูล" in SYSTEM_PROMPT_TH

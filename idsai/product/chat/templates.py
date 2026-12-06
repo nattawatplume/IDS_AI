@@ -102,9 +102,16 @@ def _coin(ctx: ChatContext) -> str:
 
 def _learn(ctx: ChatContext) -> str:
     tax = ctx.data.get("taxonomy") or []
-    if not tax:
+    gloss = ctx.data.get("glossary") or []
+    if not tax and not gloss:
         return "ระบบจัดรูปแบบความผิดปกติเป็นหลายเทคนิค ดูรายละเอียดได้ในหน้าเทคนิคครับ"
-    lines = ["รูปแบบความผิดปกติที่ระบบตรวจจับ"]
+    lines: list[str] = []
+    if gloss:
+        lines.append("คำศัพท์ของระบบ")
+        lines += [f"- {g.get('term')}: {g.get('desc_th')}" for g in gloss]
+    if not tax:
+        return "\n".join(lines)
+    lines.append("รูปแบบความผิดปกติที่ระบบตรวจจับ")
     for t in tax:
         line = f"- {t.get('name_th')}"
         if t.get("desc_th"):

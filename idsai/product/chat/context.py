@@ -28,7 +28,7 @@ RECENT_ALERTS = 5
 NEWS_MAX = 5
 TAXONOMY_DESC_CHARS = 100
 # free text from outside (news) and ids: their digits are not quotable facts
-_NO_SCAN_KEYS = {"news", "alert_id", "id", "symbol", "url"}
+_NO_SCAN_KEYS = {"news", "alert_id", "id", "symbol", "url", "glossary"}
 
 
 @dataclass(frozen=True)
@@ -139,6 +139,46 @@ def _track_data(state: "AppState") -> dict[str, Any]:
     return {k: s[k] for k in keys}
 
 
+GLOSSARY: tuple[dict[str, str], ...] = (
+    {
+        "term": "คะแนนความผิดปกติ (F)",
+        "desc_th": "ค่าที่รวมสัญญาณจากหลายชั้นตรวจจับ ยิ่งสูงยิ่งผิดปกติจากภาวะปกติของเหรียญนั้น",
+    },
+    {
+        "term": "เส้นเตือน (τ)",
+        "desc_th": "ระดับที่ระบบตั้งไว้ ถ้าคะแนนความผิดปกติข้ามเส้นนี้ ระบบจะแจ้งเตือน",
+    },
+    {
+        "term": "ค่า p",
+        "desc_th": "ค่าวัดทางสถิติว่าสถานการณ์ตอนนี้ผิดปกติแค่ไหนเมื่อเทียบกับช่วงปกติ "
+        "ยิ่งน้อยยิ่งผิดปกติ ไม่ใช่ตัวเลขบอกโอกาสที่จะเกิดเหตุการณ์ใด",
+    },
+    {
+        "term": "งบแจ้งเตือนต่อวัน",
+        "desc_th": "จำนวนการแจ้งเตือนสูงสุดที่ตั้งไว้ต่อเหรียญต่อวัน เพื่อไม่ให้เตือนถี่เกินไป",
+    },
+    {
+        "term": "ทำไมถึงเตือนผิดได้",
+        "desc_th": "ระบบจับความผิดปกติทางสถิติ ซึ่งไม่ได้พิสูจน์ว่ามีการปั่นราคา "
+        "ตลาดผันผวนตามข่าวหรือสภาพคล่องก็ทำให้เตือนได้ จึงควรดูประกอบกับข้อมูลอื่น",
+    },
+    {
+        "term": "isolation forest",
+        "desc_th": "โมเดลชั้น AI ของระบบ ช่วยหาจุดข้อมูลที่แตกต่างจากปกติมาก "
+        "โดยดูว่าแยกจุดนั้นออกจากข้อมูลอื่นได้ง่ายแค่ไหน ใช้เป็นหนึ่งในหลายชั้นตรวจจับ",
+    },
+    {
+        "term": "live กับ replay",
+        "desc_th": "live คือข้อมูลตลาดจริงที่เข้ามาตอนนี้ replay คือการเล่นข้อมูลย้อนหลังซ้ำเพื่อทดสอบระบบ",
+    },
+    {
+        "term": "หน้าเช็กก่อนซื้อ",
+        "desc_th": "หน้าสรุปว่าเหรียญหนึ่งผิดปกติทางสถิติหรือไม่ พร้อมเหตุผล ประวัติการเตือน และสภาพคล่อง "
+        "ไม่ได้ชี้ว่าต้องทำรายการใด",
+    },
+)
+
+
 def _taxonomy_data() -> list[dict[str, str]]:
     out = []
     for tid, e in load_taxonomy().items():
@@ -199,6 +239,8 @@ async def build_context(
     if intent == "other":
         data["track"] = _track_data(state)
         sources.append({"kind": "track", "id": "track", "label_th": "ผลย้อนหลังของระบบ"})
+    if intent in ("learn", "other"):
+        data["glossary"] = [dict(g) for g in GLOSSARY]
     if intent == "learn":
         data["taxonomy"] = _taxonomy_data()
 

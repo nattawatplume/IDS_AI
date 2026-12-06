@@ -51,3 +51,23 @@ def test_over_quota_note(chat_state):
     assert "โควตา" in text
     assert check_reply(text, ctx.allowed) is None
     assert "โควตา" not in template_reply(ctx)
+
+
+def test_glossary_for_learn_and_other_passes_guard(chat_state):
+    from idsai.product.chat.context import GLOSSARY
+
+    for intent in ("learn", "other"):
+        ctx = bc(chat_state, intent)
+        terms = {g["term"] for g in ctx.data["glossary"]}
+        assert {"เส้นเตือน (τ)", "ค่า p", "isolation forest", "live กับ replay"} <= terms
+    assert "glossary" not in bc(chat_state, "coin", SYM).data
+    for g in GLOSSARY:
+        assert check_reply(g["desc_th"], []) is None, g
+
+
+def test_learn_template_uses_glossary(chat_state):
+    ctx = bc(chat_state, "learn")
+    text = template_reply(ctx)
+    assert "คะแนนความผิดปกติ" in text and "เส้นเตือน" in text
+    assert "ไม่ใช่ตัวเลขบอกโอกาส" in text
+    assert check_reply(text, ctx.allowed) is None
