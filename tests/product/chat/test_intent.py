@@ -41,7 +41,9 @@ SYMS = ["BTCUSDT", "SOLUSDT", "DOGEUSDT", "PEPEUSDT"]
         "can I buy",
         "should we buy",
         "prediction for BTC",
-        "forecast",
+        "forecast for BTC",
+        "is BTC bullish",
+        "bullish or bearish",
         "bullish?",
         "bearish?",
         "will btc hit 100k",
@@ -120,6 +122,11 @@ def test_find_symbol_no_substring_match():
         ("คะแนนคืออะไร", False, "learn"),
         ("ทำไมถึงเตือนผิด", False, "learn"),
         ("เข้าใจไหม", False, "other"),
+        ("what does bearish mean?", False, "learn"),
+        ("what is a forecast", False, "learn"),
+        ("how does the prediction model work", False, "learn"),
+        ("ผู้ซื้อไหม", False, "other"),
+        ("ผู้ขายไหม", False, "other"),
     ],
 )
 def test_non_advice_not_swallowed(msg, page_alert, expected):

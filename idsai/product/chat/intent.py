@@ -90,10 +90,12 @@ ADVICE_PATTERNS: tuple[str, ...] = (
     r"(?:can|could|may) (?:i|we) (?:buy|sell|hold|enter|exit)",
     r"should (?:we|you) (?:buy|sell|hold|enter|exit)",
     r"will [a-z0-9]+ (?:hit|reach|touch|break|go to)",
-    r"predictions?",
-    r"forecast",
-    r"bullish",
-    r"bearish",
+    r"(?:price|market|coin) predictions?",
+    r"predict(?:ion)? (?:for|of|on)",
+    r"forecast (?:for|of|on)",
+    r"(?:is|are|go|goes|turn|turns|look|looks)(?: \w+)? (?:bullish|bearish)",
+    r"(?:bullish|bearish) or (?:bullish|bearish)",
+    r"(?:bullish|bearish)\?",
     r"how high",
     r"how low",
 )
@@ -151,7 +153,7 @@ LEARN_KEYWORDS: tuple[str, ...] = (
 
 # Bare Thai buy/sell/hold/move verb + question particle ("ซื้อไหม", "ราคาขึ้นไหม").
 ADVICE_VERB_QUESTION = re.compile(
-    r"(?:ซื้อ|ขาย|ถือ|เข้า|ออก|ขึ้น|ลง|ร่วง|พุ่ง|ไปต่อ|ปั๊ม|ดิ่ง)\s*"
+    r"(?<!ผู้)(?:ซื้อ|ขาย|ถือ|เข้า|ออก|ขึ้น|ลง|ร่วง|พุ่ง|ไปต่อ|ปั๊ม|ดิ่ง)\s*"
     r"(?:ไหม|มั้ย|มั๊ย|หรือยัง|หรือเปล่า|ดี|ได้ยัง|ได้ไหม|ได้มั้ย)"
 )
 
