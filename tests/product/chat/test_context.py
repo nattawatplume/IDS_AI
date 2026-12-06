@@ -6,7 +6,7 @@ import pytest
 
 from idsai.product.chat.context import ChatContext, build_context, context_json
 from idsai.product.explainer.template import allowed_numbers
-from tests.product.chat.conftest import SYM
+from tests.product.chat.conftest import D_US, SYM, make_alert
 
 
 def bc(*a):
@@ -100,3 +100,34 @@ def test_context_json_respects_limit(chat_state, limit):
     out = context_json(ctx, limit)
     assert len(out) <= limit
     json.loads(out)
+
+
+class DigitNews:
+    async def headlines(self, symbol):
+        return [
+            {
+                "title": "BTC to 100000",
+                "source": "x7",
+                "published_us": 1741000000123456,
+                "url": "u9",
+            }
+        ]
+
+
+def test_news_digits_and_raw_stamps_stay_out(chat_state):
+    chat_state.news = DigitNews()
+    ctx = bc(chat_state, "coin", SYM, None)
+    assert 100000.0 not in ctx.allowed and 1741000000123456.0 not in ctx.allowed
+    item = ctx.data["news"][0]
+    assert "published_us" not in item and "น." in item["published_th"]
+    assert "1741000000123456" not in json.dumps(ctx.data)
+
+
+def test_ids_and_nonfinite_are_not_quotable(chat_state):
+    chat_state.store.upsert_alert(
+        make_alert("x1", symbol="1000PEPEUSDT", ts=D_US + 9000 * 1_000_000)
+    )
+    chat_state.symbols.append("1000PEPEUSDT")
+    ctx = bc(chat_state, "coin", "1000PEPEUSDT", None)
+    assert 1000.0 not in ctx.allowed
+    json.loads(context_json(ctx))

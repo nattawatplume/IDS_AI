@@ -27,7 +27,8 @@ BANGKOK = timezone(timedelta(hours=7), "Asia/Bangkok")  # no DST in Thailand
 RECENT_ALERTS = 5
 NEWS_MAX = 5
 TAXONOMY_DESC_CHARS = 100
-_NO_SCAN_KEYS = {"news"}  # free text from outside: its digits are not quotable facts
+# free text from outside (news) and ids: their digits are not quotable facts
+_NO_SCAN_KEYS = {"news", "alert_id", "id", "symbol", "url"}
 
 
 @dataclass(frozen=True)
@@ -46,10 +47,6 @@ def th_time(t_us: int) -> str:
 
 def _numbers(x: Any, out: list[float], key: str | None = None) -> None:
     if key in _NO_SCAN_KEYS:
-        if isinstance(x, list):  # numbers in structured fields stay quotable, strings do not
-            for v in x:
-                if not isinstance(v, str):
-                    _numbers(v, out)
         return
     if isinstance(x, bool) or x is None:
         return
@@ -64,6 +61,26 @@ def _numbers(x: Any, out: list[float], key: str | None = None) -> None:
     elif isinstance(x, (list, tuple)):
         for v in x:
             _numbers(v, out)
+
+
+def _clean(x: Any) -> Any:
+    """`x` with every non-finite float replaced by None, so strict JSON never raises."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    return x
+
+
+def _news_item(item: Any) -> dict[str, Any]:
+    """A headline without its raw microsecond stamp: the time is a Thai clock string."""
+    d = dict(item) if isinstance(item, dict) else {"title": str(item)}
+    t = d.pop("published_us", None)
+    if isinstance(t, (int, float)) and not isinstance(t, bool):
+        d["published_th"] = th_time(int(t))
+    return d
 
 
 def _alert_row(a: Any) -> dict[str, Any]:
@@ -169,7 +186,7 @@ async def build_context(
                 items = await state.news.headlines(symbol)
             except Exception:
                 items = []
-            data["news"] = list(items)[:NEWS_MAX]
+            data["news"] = [_news_item(i) for i in list(items)[:NEWS_MAX]]
     elif alert is None:
         recent = state.store.list_alerts(RECENT_ALERTS)
         data["alerts"] = [_alert_row(a) for a in recent]
@@ -181,6 +198,7 @@ async def build_context(
     if intent == "learn":
         data["taxonomy"] = _taxonomy_data()
 
+    data = _clean(data)
     allowed: list[float] = []
     _numbers(data, allowed)
     allowed.extend(extra)
