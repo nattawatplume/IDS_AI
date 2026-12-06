@@ -55,7 +55,7 @@ def test_from_env_default_and_unknown_are_gemini():
         p = ChatProvider.from_env(env)
         assert p is not None and p.name == "gemini"
         assert p.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
-        assert p.model == "gemini-flash-latest"
+        assert p.model == "gemini-flash-lite-latest"
 
 
 def test_complete_ok():

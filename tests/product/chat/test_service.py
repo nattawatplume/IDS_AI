@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 
 from idsai.product.chat.guard import DISCLAIMER_TH
 from idsai.product.chat.provider import ProviderError
@@ -58,9 +59,19 @@ def test_provider_error_falls_back(chat_state):
     assert ask(ChatService(p, ChatLimiter()), chat_state).mode == "fallback"
 
 
-def test_unexpected_provider_exception_falls_back(chat_state):
-    p = FakeProvider(exc=RuntimeError("weird"))
-    assert ask(ChatService(p, ChatLimiter()), chat_state).mode == "fallback"
+def test_provider_error_reason_is_logged(chat_state, caplog):
+    p = FakeProvider(exc=ProviderError("http 503"))
+    with caplog.at_level(logging.WARNING, logger="idsai.product.chat.service"):
+        assert ask(ChatService(p, ChatLimiter()), chat_state).mode == "fallback"
+    assert "chat provider failed: ProviderError http 503" in caplog.text
+
+
+def test_unexpected_provider_exception_falls_back(chat_state, caplog):
+    p = FakeProvider(exc=RuntimeError("weird SECRET-ish detail"))
+    with caplog.at_level(logging.WARNING, logger="idsai.product.chat.service"):
+        assert ask(ChatService(p, ChatLimiter()), chat_state).mode == "fallback"
+    assert "chat provider failed: RuntimeError" in caplog.text
+    assert "weird" not in caplog.text  # other exceptions: the type name only
 
 
 def test_guard_rejection_falls_back(chat_state):

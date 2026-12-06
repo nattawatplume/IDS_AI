@@ -1307,7 +1307,7 @@ td.when { white-space: nowrap; }
 }
 .chat-fab:hover:not(:disabled) { color: var(--hud-bg); background: var(--hud-line); border-color: var(--hud-line); box-shadow: 0 0 26px color-mix(in srgb, var(--hud-line) 70%, transparent); }
 .chat-fab svg { display: block; width: 26px; height: 26px; }
-.chat-fab-x { display: none; }
+.chat-fab .chat-fab-x { display: none; } /* beats .chat-fab svg: closed shows only the chat icon */
 .chat-fab[aria-expanded="true"] .chat-fab-icon { display: none; }
 .chat-fab[aria-expanded="true"] .chat-fab-x { display: block; }
 .chat-fab[aria-expanded="true"]::before { display: none; }
@@ -1433,6 +1433,9 @@ a.chat-src:hover { border-color: var(--hud-line); background: var(--glass-strong
   .chat-fab { right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); width: 52px; min-width: 52px; height: 52px; min-height: 52px; }
   .chat-panel { --c: 0px; top: 0; right: 0; bottom: 0; left: 0; width: auto; padding-bottom: env(safe-area-inset-bottom, 0px); filter: none; animation-name: chat-sheet; }
   .chat-panel > .hud-br { display: none; }
+  /* the sheet covers the page: a solid ground under it, so no page text shows through */
+  .chat-panel { background: var(--hud-bg); }
+  .chat-panel::after { background: var(--glass-solid); }
   .chat-head { padding: 12px 12px 12px 16px; }
   .chat-msg { max-width: 92%; }
   .chat-form textarea { font-size: 16px; } /* 16 px: a phone does not zoom into the field */

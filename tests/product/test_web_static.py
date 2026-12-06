@@ -4839,3 +4839,53 @@ def test_chat_fields_read_by_app_js_exist(client):
     source = {"kind", "id", "label_th"}  # chat.context builds every source with these keys
     assert all(set(s) == source for s in body["sources"])
     assert reads("src") and reads("src") <= source
+
+
+def _specificity(sel: str) -> tuple[int, int, int]:
+    sel = re.sub(r"::[\w-]+", " ", sel)
+    ids = len(re.findall(r"#[\w-]+", sel))
+    classes = len(re.findall(r"\.[\w-]+|\[[^\]]+\]|:(?!not\()[\w-]+", sel))
+    tags = len(re.findall(r"(?:^|[\s>+~])([a-z][\w-]*)", sel))
+    return ids, classes, tags
+
+
+def _fab_icon_display(css: str, icon: str, expanded: bool) -> str:
+    """The display that wins for the fab's `icon` (an svg with that class) in the given state."""
+    best = None
+    for n, (prelude, depth, body, _) in enumerate(_css_blocks(css)):
+        if depth or "display" not in body or prelude.startswith("@"):
+            continue
+        for sel in (s.strip() for s in prelude.split(",")):
+            if not sel.startswith(".chat-fab") or "::" in sel or ":hover" in sel:
+                continue
+            open_only = '[aria-expanded="true"]' in sel
+            if open_only and not expanded:
+                continue
+            last = sel.split()[-1] if " " in sel else ""
+            if last not in (f".{icon}", "svg"):
+                continue
+            value = re.search(r"display:\s*([\w-]+)", body).group(1)
+            key = (_specificity(sel), n)
+            if best is None or key > best[0]:
+                best = (key, value)
+    assert best, icon
+    return best[1]
+
+
+def test_chat_fab_shows_one_icon_per_state():
+    css = text("styles.css")
+    assert _fab_icon_display(css, "chat-fab-icon", expanded=False) == "block"
+    assert _fab_icon_display(css, "chat-fab-x", expanded=False) == "none"
+    assert _fab_icon_display(css, "chat-fab-icon", expanded=True) == "none"
+    assert _fab_icon_display(css, "chat-fab-x", expanded=True) == "block"
+    js = text("app.js")
+    assert 'setAttribute("aria-expanded", "true")' in _js_function(js, "function openChat()")
+    assert 'setAttribute("aria-expanded", "false")' in _js_function(js, "function closeChat(")
+
+
+def test_chat_sheet_is_opaque_on_a_phone():
+    css = text("styles.css")
+    chat = css[css.index("/* chat */") :]
+    phone = re.search(r"@media \(max-width: 719px\) \{(.*?)\n\}", chat, re.S).group(1)
+    assert re.search(r"\.chat-panel\s*\{[^}]*background:\s*var\(--hud-bg\)", phone)
+    assert re.search(r"\.chat-panel::after\s*\{[^}]*background:\s*var\(--glass-solid\)", phone)

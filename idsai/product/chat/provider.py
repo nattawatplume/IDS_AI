@@ -16,7 +16,7 @@ BASE_URLS: dict[str, str] = {
     "groq": "https://api.groq.com/openai/v1",
 }
 DEFAULT_MODELS: dict[str, str] = {
-    "gemini": "gemini-flash-latest",
+    "gemini": "gemini-flash-lite-latest",
     "groq": "llama-3.3-70b-versatile",
 }
 _KEY_ENV: dict[str, str] = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}

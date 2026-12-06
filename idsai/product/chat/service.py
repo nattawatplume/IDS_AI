@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from idsai.product.chat.context import ChatContext, build_context, context_json
 from idsai.product.chat.guard import check_reply, with_disclaimer
 from idsai.product.chat.intent import Intent, classify
-from idsai.product.chat.provider import ChatProvider
+from idsai.product.chat.provider import ChatProvider, ProviderError
 from idsai.product.chat.templates import template_reply
 
 if TYPE_CHECKING:
@@ -141,6 +141,10 @@ class ChatService:
         ]
         try:
             raw = await self.provider.complete(SYSTEM_PROMPT_TH, messages)
+        except ProviderError as e:
+            # a fixed short reason ("timeout", "http 503", "bad json"): never a body or a key
+            log.warning("chat provider failed: ProviderError %s", str(e))
+            return None
         except Exception as e:
             log.warning("chat provider failed: %s", type(e).__name__)
             return None

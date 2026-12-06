@@ -132,7 +132,7 @@ uv run idsai serve --mode replay
   | `IDSAI_CHAT_PROVIDER` | `gemini` (ค่าเริ่มต้น) หรือ `groq` |
   | `GEMINI_API_KEY` | key จาก Google AI Studio (ใช้เมื่อ provider เป็น gemini) |
   | `GROQ_API_KEY` | key จาก console.groq.com (ใช้เมื่อ provider เป็น groq) |
-  | `IDSAI_CHAT_MODEL` | เปลี่ยนโมเดล ค่าเริ่มต้น gemini คือ `gemini-flash-latest` และ groq คือ `llama-3.3-70b-versatile` |
+  | `IDSAI_CHAT_MODEL` | เปลี่ยนโมเดล ค่าเริ่มต้น gemini คือ `gemini-flash-lite-latest` และ groq คือ `llama-3.3-70b-versatile` |
 
   ผู้ใช้หนึ่งคนเรียก AI ได้ 20 ครั้งต่อชั่วโมง เกินแล้วจะได้ข้อความมาตรฐานแทน และส่งข้อความได้ไม่เกิน 60 ข้อความต่อนาที หมายเหตุ: แผนฟรีของ Gemini อาจนำข้อความที่ส่งไปใช้ปรับปรุงผลิตภัณฑ์ของ Google จึงไม่ควรใช้กับข้อมูลที่เป็นความลับ
 - การสมัครบัญชีเปิดให้ทุกคนที่มีลิงก์ บัญชีที่สมัครเองได้สิทธิ์ `viewer` เสมอ
