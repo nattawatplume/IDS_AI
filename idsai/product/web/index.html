@@ -654,6 +654,34 @@
     </div>
   </div>
 
+  <!-- IDS assistant: the floating button and its chat panel (app.js "// ---- chat"); shown only inside the app -->
+  <button id="chat-fab" class="chat-fab" type="button" aria-label="ผู้ช่วย IDS" aria-controls="chat-panel" aria-expanded="false" hidden>
+    <svg class="chat-fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>
+    <svg class="chat-fab-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg>
+    <span id="chat-fab-dot" class="chat-fab-dot" aria-hidden="true" hidden></span>
+  </button>
+  <aside id="chat-panel" class="chat-panel hud" role="dialog" aria-labelledby="chat-title" hidden>
+    <header class="chat-head">
+      <span class="chat-orb" aria-hidden="true"></span>
+      <div class="chat-title-box">
+        <span class="hud-tag" data-tag="AI · ASSIST" aria-hidden="true"></span>
+        <h2 id="chat-title">ผู้ช่วย IDS</h2>
+        <p id="chat-status" class="chat-status"></p>
+      </div>
+      <button id="chat-close" class="icon-btn" type="button" aria-label="ปิดผู้ช่วย IDS">×</button>
+    </header>
+    <div id="chat-log" class="chat-log" aria-live="polite"></div>
+    <div id="chat-chips" class="chat-chips" role="group" aria-label="คำถามตัวอย่าง"></div>
+    <form id="chat-form" class="chat-form">
+      <label class="sr-only" for="chat-input">พิมพ์คำถามถึงผู้ช่วย IDS</label>
+      <textarea id="chat-input" rows="1" maxlength="500" placeholder="ถามเรื่องการเตือน เหรียญ หรือคำศัพท์" autocomplete="off"></textarea>
+      <button id="chat-send" class="primary chat-send" type="submit" aria-label="ส่งข้อความ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <p class="chat-foot">ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุน · อย่าพิมพ์ข้อมูลส่วนตัว</p>
+  </aside>
+
   <footer id="site-footer" class="footer small muted" hidden>
     ข้อมูล: Binance Vision (CC BY-NC-SA 4.0) · กราฟ: TradingView Lightweight Charts™ ·
     เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน · <a id="footer-about" href="#/about">ที่มาและข้อจำกัด</a>

@@ -1052,6 +1052,7 @@ function noteReplayAction(action) {
 
 function onPresenterKey(ev) {
   if (onOverlayKey(ev)) return; // the drawer or the tour owns the keys while it is open
+  if (onChatKey(ev)) return; // Escape closes the assistant panel
   if (state.view !== "app" || state.route === "login") return; // nothing to present before sign-in
   const act = presenterKey(ev);
   if (!act) return;
@@ -1915,6 +1916,7 @@ function onAlert(data) {
   if (fresh) {
     showToast(`แจ้งเตือนใหม่ · ${railHeadline(data, state.taxonomy)}`, alertHref(data.alert_id));
     fx("alertBurst", { severity: data.severity }); // after the render, so the newest card is in place
+    chatNoteAlert();
   }
 }
 
@@ -3696,6 +3698,284 @@ function renderTrack(rec, tax) {
   for (const line of Array.isArray(rec.note_th) ? rec.note_th : []) notes.appendChild(el("li", {}, line));
 }
 
+// ---- chat: the IDS assistant (floating button + panel). Every reply is text nodes only, and links come
+// from the structured `sources` the server sends, never from the reply text. The talk lives in memory only
+// and is dropped on the sign-in page.
+const CHAT_MAX = 500; // POST /api/chat: message 1-500 chars
+const CHAT_TURN_MAX = 1000; // a history item's text
+const CHAT_HISTORY = 6; // earlier turns sent back with each message
+const CHAT_DEFAULT_COIN = "PEPE";
+const CHAT_QUOTE = /(USDT|USDC|FDUSD|BUSD|TUSD)$/;
+const CHAT_NUM = /\d+(?:[.,]\d+)*%?/g;
+// the per-reply badge: "AI" is the spec's own word for a model-written reply, so it is not a plain-Thai table
+const CHAT_BADGE = { llm: "AI", fallback: "คำตอบมาตรฐาน" };
+const CHAT_ERROR_TH = "ส่งข้อความไม่สำเร็จ ลองใหม่อีกครั้ง";
+const CHAT_HELLO_TH = "สวัสดี ผู้ช่วย IDS ตอบเรื่องการเตือน เหรียญ และคำศัพท์ในระบบนี้ เลือกคำถามด้านล่างหรือพิมพ์ถามได้เลย";
+const chatState = { open: false, pending: false, history: [], epoch: 0 };
+
+// "PEPEUSDT" -> "PEPE"; no coin: the demo's usual one
+function chatBase(symbol) {
+  if (typeof symbol !== "string" || !symbol) return CHAT_DEFAULT_COIN;
+  return symbol.replace(CHAT_QUOTE, "") || symbol;
+}
+
+// what the open page is about: an alert (and its coin) or the coin on the check page; {} elsewhere
+function chatContext() {
+  const r = parseRoute();
+  const ctx = {};
+  if (r.name === "alert" && typeof r.id === "string") {
+    if (r.id.length <= 64) ctx.alert_id = r.id;
+    const hit = state.alerts.get(r.id);
+    if (hit && typeof hit.symbol === "string" && hit.symbol.length <= 32) ctx.symbol = hit.symbol;
+  } else if (r.name === "check") {
+    const sym = checkSymbol();
+    if (typeof sym === "string" && sym && sym.length <= 32) ctx.symbol = sym;
+  }
+  return ctx;
+}
+
+function chatChips(ctx) {
+  const c = ctx || {};
+  const chips = [];
+  if (c.alert_id) chips.push("อธิบายการเตือนนี้");
+  else if (c.symbol) chips.push("เหรียญนี้เคยถูกเตือนบ่อยไหม");
+  chips.push("ตอนนี้มีอะไรผิดปกติบ้าง", `ควรซื้อ ${chatBase(c.symbol)} ไหม`, "pump and dump คืออะไร");
+  return chips;
+}
+
+function chatAllowed() {
+  return state.view === "app" && state.route !== "login" && !!state.me;
+}
+
+// plain text with every number in its own span (drawn in --mono); nothing is parsed as markup
+function chatTextParts(text) {
+  const str = typeof text === "string" ? text : "";
+  const out = [];
+  let at = 0;
+  for (const hit of str.matchAll(CHAT_NUM)) {
+    if (hit.index > at) out.push(str.slice(at, hit.index));
+    out.push(el("span", { class: "chat-num" }, hit[0]));
+    at = hit.index + hit[0].length;
+  }
+  if (at < str.length) out.push(str.slice(at));
+  return out;
+}
+
+function chatSourceHref(src) {
+  if (src.kind === "alert" && typeof src.id === "string" && src.id) return alertHref(src.id);
+  if (src.kind === "coin" || src.kind === "check") return "#/check";
+  if (src.kind === "track") return "#/track";
+  return null;
+}
+
+// a coin link opens the check page on that coin; on a phone the sheet steps aside so the page shows
+function chatFollow(src) {
+  if ((src.kind === "coin" || src.kind === "check") && typeof src.id === "string") {
+    state.checkSymbol = src.id;
+    if (state.route === "check") showCheck(); // the hash does not change: draw the coin here
+  }
+  const w = typeof window !== "undefined" ? window.innerWidth : 0;
+  if (w > 0 && w < 720) closeChat(false);
+}
+
+function chatSources(sources) {
+  const list = Array.isArray(sources) ? sources.filter((src) => src && typeof src.label_th === "string" && src.label_th) : [];
+  if (!list.length) return null;
+  return el(
+    "div",
+    { class: "chat-sources" },
+    el("span", { class: "chat-src-label" }, "ที่มา"),
+    list.map((src) => {
+      const href = chatSourceHref(src);
+      if (!href) return el("span", { class: "chat-src" }, src.label_th);
+      const link = el("a", { class: "chat-src", href }, src.label_th);
+      link.addEventListener("click", () => chatFollow(src));
+      return link;
+    }),
+  );
+}
+
+// msg: {role: "user"|"bot"|"error"|"hello", text, mode?, sources?}; returns the bubble
+function renderChatMessage(msg) {
+  const role = msg && msg.role;
+  const text = msg && typeof msg.text === "string" ? msg.text : "";
+  let node;
+  if (role === "user" || role === "error" || role === "hello") {
+    const cls = { user: "chat-user", error: "chat-err", hello: "chat-hello" }[role];
+    node = el("div", { class: `chat-msg ${cls}` }, el("p", { class: "chat-text" }, text));
+  } else {
+    const mode = msg && msg.mode === "llm" ? "llm" : "fallback";
+    node = el(
+      "div",
+      { class: "chat-msg chat-bot" },
+      el("div", { class: "chat-meta" }, el("span", { class: `chat-badge chat-badge-${mode}` }, CHAT_BADGE[mode])),
+      el("p", { class: "chat-text" }, chatTextParts(text)),
+      chatSources(msg && msg.sources),
+    );
+  }
+  const log = $("chat-log");
+  log.appendChild(node);
+  log.scrollTop = log.scrollHeight;
+  return node;
+}
+
+function chatTyping() {
+  const dot = () => el("span", { class: "chat-dot", "aria-hidden": "true" });
+  return el("div", { class: "chat-msg chat-typing" }, el("span", { class: "sr-only" }, "ผู้ช่วยกำลังพิมพ์"), dot(), dot(), dot());
+}
+
+function chatBusy(on) {
+  $("chat-send").disabled = on;
+  for (const chip of $("chat-chips").children) chip.disabled = on;
+  $("chat-panel").setAttribute("aria-busy", String(on));
+}
+
+function chatGrow() {
+  const input = $("chat-input");
+  input.style.height = "auto";
+  if (input.scrollHeight > 0) input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+}
+
+// one message at a time: while one waits, the button is off and another send adds nothing
+async function sendChat(text) {
+  const message = typeof text === "string" ? text.trim().slice(0, CHAT_MAX) : "";
+  if (!message || chatState.pending) return false;
+  const epoch = chatState.epoch;
+  chatState.pending = true;
+  chatBusy(true);
+  const input = $("chat-input");
+  input.value = "";
+  input.style.height = "";
+  renderChatMessage({ role: "user", text: message });
+  const log = $("chat-log");
+  const typing = log.appendChild(chatTyping());
+  log.scrollTop = log.scrollHeight;
+  const body = { message, history: chatState.history.slice(-CHAT_HISTORY), context: chatContext() };
+  let answer = null;
+  let errorText = null;
+  try {
+    const chatRes = await postJson("/api/chat", body);
+    if (!chatRes || typeof chatRes.reply !== "string" || !chatRes.reply) throw new Error("empty reply");
+    answer = { role: "bot", text: chatRes.reply, mode: chatRes.mode, sources: chatRes.sources };
+  } catch (e) {
+    errorText = e && e.status === 429 && e.message ? e.message : CHAT_ERROR_TH;
+  }
+  if (epoch !== chatState.epoch) return false; // the talk was dropped (signed out) while this waited
+  typing.remove();
+  if (answer) {
+    renderChatMessage(answer);
+    const turns = [{ role: "user", text: message }, { role: "assistant", text: answer.text.slice(0, CHAT_TURN_MAX) }];
+    chatState.history = [...chatState.history, ...turns].slice(-CHAT_HISTORY);
+  } else {
+    renderChatMessage({ role: "error", text: errorText });
+  }
+  chatState.pending = false;
+  chatBusy(false);
+  if (chatState.open) input.focus();
+  return true;
+}
+
+function renderChatChips() {
+  const box = clear($("chat-chips"));
+  for (const q of chatChips(chatContext())) {
+    const chip = el("button", { class: "chat-chip", type: "button", onclick: () => sendChat(q) }, q);
+    chip.disabled = chatState.pending;
+    box.appendChild(chip);
+  }
+}
+
+// the small line under the title: whether a key is set (the badge on each reply says what really answered)
+async function loadChatConfig() {
+  const line = $("chat-status");
+  try {
+    const chatCfg = await api("/api/chat/config");
+    const llm = !!chatCfg && chatCfg.llm === true;
+    line.textContent = llm ? "เชื่อมต่อ AI แล้ว" : "ใช้คำตอบมาตรฐาน (ยังไม่ได้ตั้ง key)";
+    line.dataset.mode = llm ? "llm" : "fallback";
+  } catch (e) {
+    line.textContent = "";
+    delete line.dataset.mode;
+  }
+}
+
+function openChat() {
+  if (chatState.open || !chatAllowed()) return;
+  chatState.open = true;
+  $("chat-panel").hidden = false;
+  $("chat-fab").setAttribute("aria-expanded", "true");
+  $("chat-fab-dot").hidden = true;
+  if (!$("chat-log").firstChild) renderChatMessage({ role: "hello", text: CHAT_HELLO_TH });
+  renderChatChips();
+  loadChatConfig();
+  $("chat-input").focus();
+}
+
+function closeChat(focusFab = true) {
+  if (!chatState.open) return;
+  chatState.open = false;
+  $("chat-panel").hidden = true;
+  const fab = $("chat-fab");
+  fab.setAttribute("aria-expanded", "false");
+  if (focusFab && !fab.hidden) fab.focus();
+}
+
+// a new alert while the panel is closed: a red dot on the button until it is opened
+function chatNoteAlert() {
+  const dot = typeof document !== "undefined" ? $("chat-fab-dot") : null;
+  if (dot && !chatState.open) dot.hidden = false;
+}
+
+function chatReset() {
+  chatState.epoch += 1;
+  chatState.history = [];
+  chatState.pending = false;
+  clear($("chat-log"));
+  $("chat-input").value = "";
+  $("chat-fab-dot").hidden = true;
+  chatBusy(false);
+}
+
+// after every route: the button lives only inside the app; the chips follow the page
+function chatSync() {
+  const fab = $("chat-fab");
+  if (!fab) return;
+  const ok = chatAllowed();
+  if (!ok) {
+    closeChat(false);
+    if (chatState.history.length || chatState.pending || $("chat-log").firstChild) chatReset();
+  }
+  fab.hidden = !ok;
+  if (ok && chatState.open) renderChatChips();
+}
+
+// Escape closes the panel and focus goes back to the button; true when it acted
+function onChatKey(ev) {
+  if (!chatState.open || !ev || ev.key !== "Escape") return false;
+  ev.preventDefault();
+  closeChat();
+  return true;
+}
+
+function bindChat() {
+  const fab = $("chat-fab");
+  if (!fab) return;
+  fab.addEventListener("click", () => (chatState.open ? closeChat() : openChat()));
+  $("chat-close").addEventListener("click", () => closeChat());
+  const input = $("chat-input");
+  $("chat-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    sendChat(input.value);
+  });
+  // Enter sends, Shift+Enter is a new line; a composing IME keeps its Enter
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || ev.shiftKey || ev.isComposing) return;
+    ev.preventDefault();
+    sendChat(input.value);
+  });
+  input.addEventListener("input", chatGrow);
+}
+// ---- /chat
+
 // ------------------------------------------------------------------ router
 
 const PAGES = {
@@ -3812,6 +4092,7 @@ function route() {
   // the scan-in wipe: not on the first paint, and not right after the sign-in (it has its own transition)
   if (pageShown && cameFrom !== "login" && r.name !== "login") fx("pageEnter", $(PAGES[r.name]));
   pageShown = true;
+  chatSync();
 }
 
 // ------------------------------------------------------------------ sign-in, user chip
@@ -4355,6 +4636,7 @@ async function boot() {
   document.querySelectorAll(".hud").forEach(hudMark);
   window.addEventListener("hashchange", safely(route));
   bindHelp();
+  bindChat();
   $("menu-tour").addEventListener("click", () => {
     $("user-chip").open = false;
     startTour();
@@ -4526,6 +4808,8 @@ if (typeof document !== "undefined") {
       TARGET_STATE_TH,
       NO_TARGET_TH,
       PER_DAY_TH,
+      CHAT_ERROR_TH,
+      CHAT_HELLO_TH,
       SIM_REASON,
       RESULT_BADGE,
       SIM_CARDS: SIM_CARDS.map((c) => ({ title: c.title, line: c.line })),
@@ -4565,6 +4849,14 @@ if (typeof document !== "undefined") {
     api,
     onWsClose,
     getMe: () => state.me,
+    chatContext,
+    chatChips,
+    sendChat,
+    renderChatMessage,
+    bindChat,
+    chatSync,
+    onChatKey,
+    chatNoteAlert,
     setWs: (w) => {
       state.ws = w;
     },
