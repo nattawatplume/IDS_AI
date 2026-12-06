@@ -31,6 +31,7 @@ def test_chat_requires_same_origin(auth_client):
 def test_chat_validation(client):
     assert chat(client, "").status_code == 422
     assert chat(client, "ก" * 501).status_code == 422
+    assert chat(client, "   ").status_code == 422
     hist = [{"role": "user", "text": "x"}] * 7
     assert chat(client, history=hist).status_code == 422
     assert chat(client, history=[{"role": "system", "text": "x"}]).status_code == 422

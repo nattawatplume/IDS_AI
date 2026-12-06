@@ -66,3 +66,56 @@ def test_rejects_more_advice_phrases(text):
 )
 def test_neutral_sentences_pass(text):
     assert check_reply(text, ALLOWED) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "abc ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุนครับ",
+        "abc ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุน.",
+        f"{DISCLAIMER_TH}" + chr(10) * 2 + f"abc{chr(10)}{DISCLAIMER_TH}ค่ะ",
+        f"abc {DISCLAIMER_TH} def",
+        "abc",
+        DISCLAIMER_TH,
+    ],
+)
+def test_with_disclaimer_exactly_once_at_end(text):
+    out = with_disclaimer(text)
+    assert out.count(DISCLAIMER_TH) == 1
+    assert out.endswith(DISCLAIMER_TH)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "คุณควรตัดสินใจด้วยตัวเอง",
+        "ไม่ควรถือว่าเป็นการปั่น",
+        "ควรเข้าใจว่านี่เป็นความผิดปกติทางสถิติ",
+        "ควรเก็บข้อมูลไว้ดูต่อ",
+        "ข้อนี้น่าเข้าใจง่าย",
+        "ราคาขึ้น 3% ในชั่วโมงที่ผ่านมา",
+        "ราคาลงมาแล้วเมื่อวาน",
+        "ถ้าเจอรายการใหม่ ระบบจะขึ้นเตือนที่หน้าแรก",
+    ],
+)
+def test_normal_thai_explanations_pass(text):
+    assert check_reply(text, ALLOWED) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "PEPE มีแนวโน้มจะขึ้นต่อ",
+        "ราคาจะลงอีก",
+        "BTC จะพุ่งแรง",
+        "แนวโน้มขาลง",
+        "แนวโน้มขึ้นต่อ",
+        "It will go up soon",
+        "price will crash",
+        "จะไปถึง 0.5 แน่",
+        "ควรตัดขาดทุน",
+        "ควรเก็บ PEPE ไว้",
+    ],
+)
+def test_rejects_forecast_and_advice(text):
+    assert check_reply(text, ALLOWED) == "advice"

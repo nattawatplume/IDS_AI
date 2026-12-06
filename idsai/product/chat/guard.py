@@ -15,12 +15,17 @@ from idsai.product.explainer.template import validate_numbers
 DISCLAIMER_TH = "ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุน"
 
 _ADVICE = re.compile(
-    r"แนะนำ\s*(?:ให้\s*)?(?!ซื้อ\s*ขาย\s*ไม่ได้)(?:ซื้อ|ขาย|ถือ|เข้า|ออก|ทิ้ง|สะสม)"
-    r"|ควร\s*(?:ซื้อ|ขาย|เข้า|ออก|ถือ|ทิ้ง|ตัด|สะสม|เก็บ)"
+    r"แนะนำ\s*(?:ให้\s*)?(?!ซื้อ\s*ขาย\s*ไม่ได้)"
+    r"(?:ซื้อ|ขาย|ถือ(?!ว่า)|เข้า(?!ใจ)|ออก(?!กำลัง|แบบ)|ทิ้ง|สะสม)"
+    r"|ควร\s*(?:ซื้อ|ขาย|เข้า(?!ใจ)|ออก(?!กำลัง|แบบ)|ถือ(?!ว่า)|ทิ้ง|ตัด(?!สินใจ)|สะสม"
+    r"|เก็บ(?!ข้อมูล))"
     r"|ต้อง\s*(?:ซื้อ|ขาย)|ลอง\s*(?:ซื้อ|ขาย)"
-    r"|น่าซื้อ|น่าขาย|น่าเข้า|เข้าซื้อ|ขายทิ้ง|ถือยาว|ซื้อเลย|ขายเลย"
+    r"|น่าซื้อ|น่าขาย|น่าเข้า(?!ใจ)|เข้าซื้อ|ขายทิ้ง|ถือยาว|ซื้อเลย|ขายเลย"
+    r"|จะ\s*(?:ขึ้น(?!อยู่|ชื่อ|ทะเบียน|เตือน|แจ้ง|หน้า)|ลง(?!ทะเบียน|ทุน|ชื่อ)"
+    r"|ร่วง|พุ่ง|ดีด|เด้ง|ดิ่ง)"
+    r"|แนวโน้ม(?:ขา)?\s*(?:ขึ้น|ลง)|ไปถึง\s*\d"
     r"|ซื้อได้เลย|ขายได้เลย|เป้าหมายราคา|เป้าราคา|จุดเข้าซื้อ|จุดขาย|ราคาเป้าหมาย"
-    r"|\b(?:you\s+should|i\s+recommend|recommend\s+(?:to\s+)?(?:buy|sell|hold)"
+    r"|\b(?:you\s+should|will\s+(?:go\s+up|go\s+down|rise|fall|pump|dump|moon|crash)|i\s+recommend|recommend\s+(?:to\s+)?(?:buy|sell|hold)"
     r"|(?:should|must)\s+(?:buy|sell|hold)|price\s+target|target\s+price"
     r"|(?:strong\s+)?(?:buy|sell)\s+(?:now|signal)"
     r"|go\s+(?:long|short)|take\s+profit|stop[\s-]?loss|buy\s+the\s+dip"
@@ -80,9 +85,16 @@ def check_reply(text: str, allowed: Sequence[float]) -> str | None:
     return None
 
 
+# the disclaimer plus a glued polite particle or end punctuation the model tacked on
+_DISCLAIMER_RE = re.compile(re.escape(DISCLAIMER_TH) + r"[ \t]*(?:นะครับ|นะคะ|ครับ|ค่ะ|คะ|นะ)?[.!。]*")
+
+
+def strip_disclaimer(text: str) -> str:
+    """`text` without any copy of the disclaimer (and its glued particle/punctuation)."""
+    return _DISCLAIMER_RE.sub("", text).strip()
+
+
 def with_disclaimer(text: str) -> str:
     """`text` ending with the disclaimer exactly once."""
-    body = text.rstrip()
-    if body.endswith(DISCLAIMER_TH):
-        return body
-    return f"{body}\n\n{DISCLAIMER_TH}"
+    body = strip_disclaimer(text)
+    return f"{body}\n\n{DISCLAIMER_TH}" if body else DISCLAIMER_TH

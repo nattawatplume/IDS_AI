@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
 from idsai.product.chat.context import ChatContext, build_context, context_json
-from idsai.product.chat.guard import check_reply, with_disclaimer
+from idsai.product.chat.guard import check_reply, strip_disclaimer, with_disclaimer
 from idsai.product.chat.intent import Intent, classify
 from idsai.product.chat.provider import ChatProvider, ProviderError
 from idsai.product.chat.templates import template_reply
@@ -32,8 +32,11 @@ SYSTEM_PROMPT_TH = (
     "ข้อห้าม: ห้ามแนะนำซื้อ ขาย ถือ เข้า หรือออก และห้ามให้ราคาเป้าหมาย "
     'ห้ามเรียกค่า p หรือ F ว่า "ความน่าจะเป็น" ห้ามพูดถึง accuracy หรือ "ความแม่นยำ" '
     'ห้ามกล่าวหาบุคคลหรือกลุ่ม เช่น "คนปั่น" "กลุ่มปั่น" "เจ้ามือ" "วาฬปั่น" '
-    'ให้ใช้คำว่า "ความผิดปกติทางสถิติ" แทน'
+    'ให้ใช้คำว่า "ความผิดปกติทางสถิติ" แทน '
+    "ห้ามคาดการณ์ทิศทางราคา หรือบอกว่าราคาจะขึ้นหรือลง"
 )
+
+ERROR_LINE_TH = "ขออภัย ตอนนี้ตอบไม่ได้ ลองใหม่อีกครั้ง"
 
 
 class ChatLimiter:
@@ -84,6 +87,8 @@ def _provider_messages(history: list[dict]) -> list[dict[str, str]]:
             continue
         role, text = h.get("role"), h.get("text")
         if role in ("user", "assistant") and isinstance(text, str):
+            if role == "assistant":
+                text = strip_disclaimer(text)  # the model must not copy it back
             out.append({"role": role, "content": text})
     return out[-HISTORY_MAX:]
 
@@ -126,8 +131,14 @@ class ChatService:
                 note = "quota"
             else:
                 text = await self._ask_llm(message, history, ctx)
+                if text is None:
+                    note = "error"
         if text is None:
-            text = template_reply(ctx, note=note)
+            try:
+                text = template_reply(ctx, note=note)
+            except Exception as e:  # last resort: never a 500
+                log.warning("chat template failed: %s", type(e).__name__)
+                text = ERROR_LINE_TH
             mode: Literal["llm", "fallback"] = "fallback"
         else:
             mode = "llm"

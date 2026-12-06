@@ -131,7 +131,7 @@ class ChatContextIn(_Body):
 
 
 class ChatIn(_Body):
-    message: str = Field(min_length=1, max_length=500)
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     context: ChatContextIn | None = None
 

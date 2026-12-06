@@ -136,3 +136,47 @@ def test_llm_quota_window_and_pruning():
     assert lim.allow_llm("u", NOW + 3601)
     assert lim.allow_llm("v", NOW + 7300)
     assert "u" not in lim._llm
+
+
+def test_llm_reply_with_glued_disclaimer_has_one(chat_state):
+    for tail in ("ครับ", ".", ""):
+        p = FakeProvider(reply=f"ภาพรวมวันนี้ปกติ {DISCLAIMER_TH}{tail}")
+        r = ask(ChatService(p, ChatLimiter()), chat_state)
+        assert r.mode == "llm"
+        assert r.reply.count(DISCLAIMER_TH) == 1 and r.reply.endswith(DISCLAIMER_TH)
+
+
+def test_history_disclaimer_is_stripped_before_provider(chat_state):
+    p = FakeProvider()
+    hist = [{"role": "assistant", "text": f"คำตอบเก่า{chr(10)}{chr(10)}{DISCLAIMER_TH}"}]
+    ask(ChatService(p, ChatLimiter()), chat_state, history=hist)
+    sent = json.dumps(p.calls[0][1], ensure_ascii=False)
+    assert DISCLAIMER_TH not in sent and "คำตอบเก่า" in sent
+
+
+def test_system_prompt_bans_forecasts():
+    from idsai.product.chat.service import SYSTEM_PROMPT_TH
+
+    assert "ห้ามคาดการณ์ทิศทางราคา" in SYSTEM_PROMPT_TH
+
+
+def test_template_failure_gives_fixed_line(chat_state, monkeypatch):
+    import idsai.product.chat.service as mod
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(mod, "template_reply", boom)
+    r = ask(ChatService(None, ChatLimiter()), chat_state)
+    assert r.mode == "fallback"
+    assert "ขออภัย" in r.reply and r.reply.endswith(DISCLAIMER_TH)
+
+
+def test_error_note_on_provider_failure_and_guard_reject(chat_state):
+    from idsai.product.chat.templates import _NOTES
+
+    for p in (FakeProvider(exc=ProviderError("boom")), FakeProvider(reply="ควรซื้อเลย")):
+        r = ask(ChatService(p, ChatLimiter()), chat_state)
+        assert r.mode == "fallback" and _NOTES["error"] in r.reply
+    r = ask(ChatService(None, ChatLimiter()), chat_state)
+    assert _NOTES["error"] not in r.reply

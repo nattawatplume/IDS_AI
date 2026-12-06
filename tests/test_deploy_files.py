@@ -198,6 +198,7 @@ def test_render_blueprint():
         {"key": "TELEGRAM_BOT_TOKEN", "sync": False},
         {"key": "CRYPTOPANIC_TOKEN", "sync": False},
         {"key": "IDSAI_CHAT_PROVIDER", "sync": False},
+        {"key": "IDSAI_CHAT_MODEL", "sync": False},
         {"key": "GEMINI_API_KEY", "sync": False},
         {"key": "GROQ_API_KEY", "sync": False},
         {"key": "IDSAI_PUBLIC_URL", "sync": False},

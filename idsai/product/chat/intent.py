@@ -66,6 +66,11 @@ ADVICE_KEYWORDS: tuple[str, ...] = (
     "แนะนำให้ซื้อ",
     "แนะนำให้ขาย",
     "ลงทุนดีไหม",
+    "จะไปถึง",
+    "จะไปทาง",
+    "ไว้ดีไหม",
+    "ไว้ดีมั้ย",
+    "ทิศทางราคา",
     "น่าซื้อ",
     "น่าลงทุน",
     "น่าเข้า",
@@ -82,7 +87,8 @@ ADVICE_PATTERNS: tuple[str, ...] = (
     r"(?:price )?target",
     r"will (?:it|[a-z0-9]+) (?:go up|go down|pump|dump|moon|crash|rise|fall|drop)",
     r"(?:to the )?moon",
-    r"worth (?:buying|selling|holding)",
+    r"worth (?:buying|selling|holding|it|the (?:buy|investment))",
+    r"(?:a )?(?:good|great|bad|safe) investment",
     r"financial advice",
     r"(?:a )?(?:good|great|bad|safe) (?:buy|sell|entry|time to (?:buy|sell))",
     r"safe to (?:buy|sell|hold|enter)",
@@ -158,6 +164,10 @@ ADVICE_VERB_QUESTION = re.compile(
 )
 
 
+# "<coin> ดีไหม" / "ดีมั้ย": asking whether a coin is good, only when short or naming a coin.
+GOOD_QUESTION = re.compile(r"ดี\s*(?:ไหม|มั้ย|มั๊ย)")
+
+
 def _has(text: str, keywords: Sequence[str]) -> bool:
     return any(k in text for k in keywords)
 
@@ -203,6 +213,7 @@ def classify(
         _has(text, ADVICE_KEYWORDS)
         or ADVICE_VERB_QUESTION.search(text)
         or _has_pattern(text, ADVICE_PATTERNS)
+        or (GOOD_QUESTION.search(text) and (symbol is not None or len(text) <= 30))
     ):
         return "advice", symbol or page_symbol
     if page_alert and _has(text, ALERT_KEYWORDS):
