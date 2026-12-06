@@ -139,13 +139,14 @@ class BadStampNews:
             {"title": "a", "published_us": float("nan")},
             {"title": "b", "published_us": float("inf")},
             {"title": "c", "published_us": 10**30},
+            {"title": "d", "published_us": 10**400},
         ]
 
 
 def test_bad_news_stamps_are_dropped(chat_state):
     chat_state.news = BadStampNews()
     ctx = bc(chat_state, "coin", SYM, None)
-    assert len(ctx.data["news"]) == 3
+    assert len(ctx.data["news"]) == 4
     assert all("published_th" not in i and "published_us" not in i for i in ctx.data["news"])
     json.loads(context_json(ctx))
 
@@ -153,3 +154,20 @@ def test_bad_news_stamps_are_dropped(chat_state):
 def test_clean_turns_nonfinite_into_none():
     out = _clean({"a": float("nan"), "b": [float("inf"), 1.5], "c": {"d": float("-inf")}})
     assert out == {"a": None, "b": [None, 1.5], "c": {"d": None}}
+
+
+def test_nonfinite_from_check_becomes_none_in_data(chat_state, monkeypatch):
+    from idsai.product.chat import context as mod
+
+    real = mod.check
+
+    def bad_check(*a, **k):
+        c = real(*a, **k)
+        c["score"] = {"F_now": float("nan"), "tau": float("inf")}
+        return c
+
+    monkeypatch.setattr(mod, "check", bad_check)
+    ctx = bc(chat_state, "coin", SYM, None)
+    assert ctx.data["check"]["score"] == {"F_now": None, "tau": None}
+    assert all(math.isfinite(x) for x in ctx.allowed)
+    json.loads(context_json(ctx))
