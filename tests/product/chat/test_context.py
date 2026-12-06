@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from idsai.product.chat.context import ChatContext, build_context, context_json
+from idsai.product.chat.context import ChatContext, _clean, build_context, context_json
 from idsai.product.explainer.template import allowed_numbers
 from tests.product.chat.conftest import D_US, SYM, make_alert
 
@@ -131,3 +131,25 @@ def test_ids_and_nonfinite_are_not_quotable(chat_state):
     ctx = bc(chat_state, "coin", "1000PEPEUSDT", None)
     assert 1000.0 not in ctx.allowed
     json.loads(context_json(ctx))
+
+
+class BadStampNews:
+    async def headlines(self, symbol):
+        return [
+            {"title": "a", "published_us": float("nan")},
+            {"title": "b", "published_us": float("inf")},
+            {"title": "c", "published_us": 10**30},
+        ]
+
+
+def test_bad_news_stamps_are_dropped(chat_state):
+    chat_state.news = BadStampNews()
+    ctx = bc(chat_state, "coin", SYM, None)
+    assert len(ctx.data["news"]) == 3
+    assert all("published_th" not in i and "published_us" not in i for i in ctx.data["news"])
+    json.loads(context_json(ctx))
+
+
+def test_clean_turns_nonfinite_into_none():
+    out = _clean({"a": float("nan"), "b": [float("inf"), 1.5], "c": {"d": float("-inf")}})
+    assert out == {"a": None, "b": [None, 1.5], "c": {"d": None}}

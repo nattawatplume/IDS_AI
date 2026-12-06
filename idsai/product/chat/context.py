@@ -78,8 +78,11 @@ def _news_item(item: Any) -> dict[str, Any]:
     """A headline without its raw microsecond stamp: the time is a Thai clock string."""
     d = dict(item) if isinstance(item, dict) else {"title": str(item)}
     t = d.pop("published_us", None)
-    if isinstance(t, (int, float)) and not isinstance(t, bool):
-        d["published_th"] = th_time(int(t))
+    if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t):
+        try:
+            d["published_th"] = th_time(int(t))
+        except (ValueError, OverflowError, OSError):
+            pass  # an impossible stamp: drop it
     return d
 
 
