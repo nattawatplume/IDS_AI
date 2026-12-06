@@ -26,7 +26,7 @@ from idsai.config import FeatureCfg, Settings, quote_unit_for
 from idsai.contracts.detector import Detector
 from idsai.contracts.frames import LABELS, conform, empty
 from idsai.data.store import DAY_US, Store
-from idsai.detection.features.bars import S_US, trades_to_bars
+from idsai.detection.features.bars import S_US, trades_to_bars, trades_to_bars_chunked
 from idsai.detection.features.registry import feature_columns
 from idsai.detection.features.windows import compute_windows, windows_schema
 from idsai.detection.simulator.inject import inject
@@ -176,18 +176,22 @@ def load_day_windows(
             labels = _clean_labels(store, symbol, lo, hi)
             return DayResult(symbol, day, cached, labels, next_day_present=next_present)
 
-    trades = store.read_trades(symbol, start_us, hi)
     if scenario is None:
+        # read a chunk at a time: 48 h of a busy symbol is ~30 M trades, many GB as one frame
         labels = _clean_labels(store, symbol, lo, hi)
+        bars = trades_to_bars_chunked(
+            lambda a, b: store.read_trades(symbol, a, b), symbol, start_us, hi
+        )
     else:
+        trades = store.read_trades(symbol, start_us, hi)
         prev_trades = trades.filter(pl.col("ts_us") < d0)
         try:
             base = base_quote_rate(prev_trades)
         except ValueError:
             return _skip(symbol, day, fcfg, "no_trades")
         trades, labels = inject(trades, scenario, base, mode="replay")
-
-    bars = trades_to_bars(trades, symbol, start_us, hi)
+        bars = trades_to_bars(trades, symbol, start_us, hi)
+        del trades
     windows = compute_windows(bars, fcfg, unit)
     windows = windows.filter((pl.col("t_end_us") >= lo) & (pl.col("t_end_us") < hi))
     windows = round_f32(windows, fcfg)

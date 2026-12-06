@@ -386,3 +386,31 @@ def test_partition_rewrite_changes_cache_path(store, cfg):
     new = [p for p in cache_files(cfg) if p != old]
     assert len(new) == 1 and new[0].name != old.name
     assert not second.windows.equals(first.windows)
+
+
+def test_clean_day_reads_chunks_and_equals_the_whole_frame(store, cfg, trades_3d, monkeypatch):
+    """The clean path builds bars a chunk at a time (bounded memory); the windows are the ones the
+    whole 48 h trades frame gives."""
+    from polars.testing import assert_frame_equal
+
+    from idsai.config import quote_unit_for
+    from idsai.detection.features.bars import BARS_CHUNK_S, trades_to_bars
+    from idsai.detection.features.windows import compute_windows
+
+    spans = []
+    real = store.read_trades
+
+    def spy(symbol, a, b):
+        spans.append(b - a)
+        return real(symbol, a, b)
+
+    monkeypatch.setattr(store, "read_trades", spy)
+    got = load_day_windows(store, SYM, D, cfg).windows
+    assert len(spans) == 2 * 86_400 // BARS_CHUNK_S and max(spans) == BARS_CHUNK_S * S
+
+    trades = real(SYM, D_US - DAY_US, D_US + DAY_US)
+    bars = trades_to_bars(trades, SYM, D_US - DAY_US, D_US + DAY_US)
+    want = compute_windows(bars, cfg.features, quote_unit_for(SYM, cfg.features))
+    kept = (pl.col("t_end_us") >= D_US) & (pl.col("t_end_us") < D_US + DAY_US)
+    want = batch.round_f32(want.filter(kept), cfg.features)
+    assert_frame_equal(got, want, check_exact=True)

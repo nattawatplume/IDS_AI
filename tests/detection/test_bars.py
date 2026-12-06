@@ -164,3 +164,75 @@ def test_empty_range_gives_nan_bars():
     b = trades_to_bars(mk_trades([]), "ABCUSDT", T0, T0 + 3 * S)
     assert b.height == 3 and b["n_trades"].to_list() == [0, 0, 0]
     assert all(math.isnan(v) for v in b["close"].to_list())
+
+
+# ---------------------------------------------------------------- chunked == whole
+def _edge_trades() -> pl.DataFrame:
+    """Trades that stress every carry across chunk edges (unsorted, as the store never is)."""
+    rng = np.random.default_rng(7)
+    rows = [
+        # pingpong pairs straddling the 2 s / 4 s / 6 s edges (later trade in the next chunk)
+        (T0 + 2 * S - 20_000, 10.0, 1.0, "buy"),
+        (T0 + 2 * S + 10_000, 10.0, 1.0, "sell"),
+        (T0 + 4 * S - 1, 11.0, 2.0, "sell"),
+        (T0 + 4 * S, 11.0, 2.0, "buy"),
+        (T0 + 6 * S - 40_000, 12.0, 3.0, "buy"),
+        (T0 + 6 * S + 9_000, 12.0, 3.0, "sell"),
+        # rush ms (>= 2 fills) of both sides
+        (T0 + 3 * S + 500, 11.5, 0.3, "buy"),
+        (T0 + 3 * S + 700, 11.5, 0.3, "buy"),
+        (T0 + 5 * S + 100, 11.0, 0.5, "sell"),
+        (T0 + 5 * S + 200, 11.0, 0.5, "sell"),
+        # after a quiet stretch longer than any chunk: OHLC carry through empty chunks
+        (T0 + 21 * S + 1_000, 13.0, 1.0, "buy"),
+        (T0 + 21 * S + 30_000, 13.0, 1.0, "sell"),
+    ]
+    for _ in range(300):
+        ts = T0 + 7 * S + int(rng.integers(0, 12 * S))
+        rows.append(
+            (
+                ts,
+                float(rng.choice([9.0, 9.5, 10.0])),
+                float(rng.choice([1, 2, 0.3])),
+                str(rng.choice(["buy", "sell"])),
+            )
+        )
+    tr = mk_trades(rows)
+    return tr.sample(fraction=1.0, shuffle=True, seed=3)
+
+
+@pytest.mark.parametrize("chunk_s", [1, 2, 3, 7, 3600])
+def test_chunked_bars_equal_whole(chunk_s):
+    from polars.testing import assert_frame_equal
+
+    from idsai.detection.features.bars import trades_to_bars_chunked
+
+    tr = _edge_trades()
+    start, end = T0 - 3 * S, T0 + 25 * S  # leading empty seconds: OHLC stays NaN
+    whole = trades_to_bars(tr, "ABCUSDT", start, end)
+    reads = []
+
+    def read(a, b):
+        reads.append((a, b))
+        return tr.filter((pl.col("ts_us") >= a) & (pl.col("ts_us") < b))
+
+    chunked = trades_to_bars_chunked(read, "ABCUSDT", start, end, chunk_s=chunk_s)
+    assert_frame_equal(chunked, whole, check_exact=True)
+    assert whole["pingpong"].sum() >= 4 and whole["rush_orders"].sum() >= 1
+    assert whole["sell_rush_orders"].sum() >= 1 and math.isnan(whole["close"][0])
+    # each read is one chunk of whole seconds, covering [start, end) exactly once
+    assert reads[0][0] == start and reads[-1][1] == end
+    assert all(b - a <= chunk_s * S and a % S == 0 for a, b in reads)
+    assert all(x[1] == y[0] for x, y in zip(reads, reads[1:], strict=False))
+
+
+def test_chunked_bars_edge_cases():
+    from idsai.detection.features.bars import trades_to_bars_chunked
+
+    tr = mk_trades([(T0 + S, 1.0, 1.0, "buy")])
+    empty = trades_to_bars_chunked(lambda a, b: tr, "ABCUSDT", T0, T0)
+    assert empty.schema == BARS and empty.height == 0
+    with pytest.raises(ValueError):
+        trades_to_bars_chunked(lambda a, b: tr, "ABCUSDT", T0, T0 + S, chunk_s=0)
+    with pytest.raises(ValueError):
+        trades_to_bars_chunked(lambda a, b: tr, "ABCUSDT", T0 + 1, T0 + S)
