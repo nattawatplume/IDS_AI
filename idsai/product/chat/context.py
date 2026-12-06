@@ -231,7 +231,7 @@ async def build_context(
             except Exception:
                 items = []
             data["news"] = [_news_item(i) for i in list(items)[:NEWS_MAX]]
-    elif alert is None:
+    elif alert is None and intent != "learn":  # learn is about terms: keep room for them
         recent = state.store.list_alerts(RECENT_ALERTS)
         data["alerts"] = [_alert_row(a) for a in recent]
         sources.extend(_alert_source(a) for a in recent)

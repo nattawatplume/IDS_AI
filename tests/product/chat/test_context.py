@@ -171,3 +171,16 @@ def test_nonfinite_from_check_becomes_none_in_data(chat_state, monkeypatch):
     assert ctx.data["check"]["score"] == {"F_now": None, "tau": None}
     assert all(math.isfinite(x) for x in ctx.allowed)
     json.loads(context_json(ctx))
+
+
+def test_learn_context_json_keeps_all_terms(chat_state):
+    from idsai.detection.taxonomy import load_taxonomy
+    from idsai.product.chat.context import GLOSSARY, context_json
+
+    ctx = bc(chat_state, "learn", None, None)
+    assert "alerts" not in ctx.data
+    out = context_json(ctx)
+    for tid in load_taxonomy():
+        assert tid in out
+    for g in GLOSSARY:
+        assert g["term"] in out
