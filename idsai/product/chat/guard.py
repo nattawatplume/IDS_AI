@@ -15,11 +15,17 @@ from idsai.product.explainer.template import validate_numbers
 DISCLAIMER_TH = "ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุน"
 
 _ADVICE = re.compile(
-    r"แนะนำให้\s*(?:ซื้อ|ขาย|ถือ|เข้า|ออก|ทิ้ง|สะสม)|ควร\s*(?:ซื้อ|ขาย|เข้า|ออก|ถือ|ทิ้ง|ตัด|สะสม|เก็บ)|น่าซื้อ|น่าขาย|ซื้อเลย|ขายเลย"
+    r"แนะนำ\s*(?:ให้\s*)?(?!ซื้อ\s*ขาย\s*ไม่ได้)(?:ซื้อ|ขาย|ถือ|เข้า|ออก|ทิ้ง|สะสม)"
+    r"|ควร\s*(?:ซื้อ|ขาย|เข้า|ออก|ถือ|ทิ้ง|ตัด|สะสม|เก็บ)"
+    r"|ต้อง\s*(?:ซื้อ|ขาย)|ลอง\s*(?:ซื้อ|ขาย)"
+    r"|น่าซื้อ|น่าขาย|น่าเข้า|เข้าซื้อ|ขายทิ้ง|ถือยาว|ซื้อเลย|ขายเลย"
     r"|ซื้อได้เลย|ขายได้เลย|เป้าหมายราคา|เป้าราคา|จุดเข้าซื้อ|จุดขาย|ราคาเป้าหมาย"
     r"|\b(?:you\s+should|i\s+recommend|recommend\s+(?:to\s+)?(?:buy|sell|hold)"
     r"|(?:should|must)\s+(?:buy|sell|hold)|price\s+target|target\s+price"
-    r"|(?:strong\s+)?(?:buy|sell)\s+(?:now|signal))\b",
+    r"|(?:strong\s+)?(?:buy|sell)\s+(?:now|signal)"
+    r"|go\s+(?:long|short)|take\s+profit|stop[\s-]?loss|buy\s+the\s+dip"
+    r"|(?:good\s+)?time\s+to\s+(?:buy|sell)"
+    r"|(?:i|you)(?:'d|\s+would|\s+can)?\s+(?:buy|sell))\b",
     re.IGNORECASE,
 )
 _PROBABILITY = re.compile(r"ความน่าจะเป็น|\bprobabilit(?:y|ies)\b", re.IGNORECASE)

@@ -94,7 +94,7 @@ def _coin(ctx: ChatContext) -> str:
         return "ไม่พบข้อมูลของเหรียญนี้ครับ ลองระบุชื่อเหรียญ เช่น BTC หรือ PEPE"
     lines = [f"ข้อมูลของ {base}"] if base else []
     lines += _check_lines(ctx.data, None) + _history_lines(ctx.data, base)
-    latest = (ctx.data.get("check") or {}).get("alerts_24h", {}).get("latest")
+    latest = ((ctx.data.get("check") or {}).get("alerts_24h") or {}).get("latest")
     if latest:
         lines.append(f"การเตือนล่าสุด: {latest.get('time_th')}")
     return "\n".join(lines)
