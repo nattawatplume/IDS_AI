@@ -73,6 +73,7 @@ from idsai.product.auth import (
     token_hash,
     verify_or_dummy,
 )
+from idsai.product.chat.service import ChatLimiter, ChatService
 from idsai.product.check import check as check_coin
 from idsai.product.check import coin_history, now_us_of
 from idsai.product.explainer import explain, history_line
@@ -117,6 +118,22 @@ def _now_us() -> int:
 
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ChatTurn(_Body):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=1000)
+
+
+class ChatContextIn(_Body):
+    alert_id: str | None = Field(default=None, max_length=64)
+    symbol: str | None = Field(default=None, max_length=32)
+
+
+class ChatIn(_Body):
+    message: str = Field(min_length=1, max_length=500)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=6)
+    context: ChatContextIn | None = None
 
 
 class FeedbackIn(_Body):
@@ -726,6 +743,38 @@ def create_app(state: AppState, allowed_hosts: list[str] | None = None) -> FastA
                 "currency": currency_of(symbol),
                 "items": await state.news.headlines(symbol),
             }
+        )
+
+    # ---- the IDS assistant: advice-first templates, an optional LLM, a guard ----
+
+    def chat_service() -> ChatService:
+        if state.chat is None:  # no service built (e.g. a test app): template-only
+            state.chat = ChatService(None, ChatLimiter())
+        return state.chat
+
+    @app.get("/api/chat/config", dependencies=signed)
+    async def chat_config():
+        provider = None if state.chat is None else state.chat.provider
+        return _json(
+            {"llm": provider is not None, "provider": None if provider is None else provider.name}
+        )
+
+    @app.post("/api/chat", dependencies=[Depends(same_origin)])
+    async def chat(body: ChatIn, user: Annotated[dict, Depends(current_user)]):
+        svc = chat_service()
+        now = time.time()
+        if not svc.limiter.allow_message(user["username"], now):
+            raise HTTPException(429, "ส่งข้อความถี่เกินไป กรุณารอสักครู่แล้วลองใหม่")
+        ctx = body.context
+        symbol = ctx.symbol if ctx is not None and ctx.symbol in (state.symbols or []) else None
+        alert_id = None if ctx is None else ctx.alert_id
+        history = [{"role": h.role, "text": h.text} for h in body.history]
+        out = await svc.answer(
+            state, user["username"], body.message, history, alert_id, symbol, now=now
+        )
+        audit(user, "chat", "", {"intent": out.intent, "mode": out.mode})
+        return _json(
+            {"reply": out.reply, "mode": out.mode, "intent": out.intent, "sources": out.sources}
         )
 
     # ---- phase 2.3: the track record ----

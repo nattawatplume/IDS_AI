@@ -14,6 +14,12 @@ services:
         sync: false
       - key: CRYPTOPANIC_TOKEN
         sync: false
+      - key: IDSAI_CHAT_PROVIDER
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
       - key: IDSAI_PUBLIC_URL
         sync: false
       - key: IDSAI_MODE
