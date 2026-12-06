@@ -84,6 +84,16 @@ ADVICE_PATTERNS: tuple[str, ...] = (
     r"(?:to the )?moon",
     r"worth (?:buying|selling|holding)",
     r"financial advice",
+    r"(?:a )?(?:good|great|bad|safe) (?:buy|sell|entry|time to (?:buy|sell))",
+    r"safe to (?:buy|sell|hold|enter)",
+    r"(?:buy|sell|hold) (?:now|today)",
+    r"(?:can|could|may) (?:i|we) (?:buy|sell|hold|enter|exit)",
+    r"should (?:we|you) (?:buy|sell|hold|enter|exit)",
+    r"will [a-z0-9]+ (?:hit|reach|touch|break|go to)",
+    r"predictions?",
+    r"forecast",
+    r"bullish",
+    r"bearish",
     r"how high",
     r"how low",
 )
@@ -139,6 +149,13 @@ LEARN_KEYWORDS: tuple[str, ...] = (
 )
 
 
+# Bare Thai buy/sell/hold/move verb + question particle ("ซื้อไหม", "ราคาขึ้นไหม").
+ADVICE_VERB_QUESTION = re.compile(
+    r"(?:ซื้อ|ขาย|ถือ|เข้า|ออก|ขึ้น|ลง|ร่วง|พุ่ง|ไปต่อ|ปั๊ม|ดิ่ง)\s*"
+    r"(?:ไหม|มั้ย|มั๊ย|หรือยัง|หรือเปล่า|ดี|ได้ยัง|ได้ไหม|ได้มั้ย)"
+)
+
+
 def _has(text: str, keywords: Sequence[str]) -> bool:
     return any(k in text for k in keywords)
 
@@ -180,7 +197,11 @@ def classify(
     text = message.lower()
     symbol = find_symbol(message, symbols)
 
-    if _has(text, ADVICE_KEYWORDS) or _has_pattern(text, ADVICE_PATTERNS):
+    if (
+        _has(text, ADVICE_KEYWORDS)
+        or ADVICE_VERB_QUESTION.search(text)
+        or _has_pattern(text, ADVICE_PATTERNS)
+    ):
         return "advice", symbol or page_symbol
     if page_alert and _has(text, ALERT_KEYWORDS):
         return "alert", symbol or page_symbol

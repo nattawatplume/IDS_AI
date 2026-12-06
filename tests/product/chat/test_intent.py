@@ -26,6 +26,26 @@ SYMS = ["BTCUSDT", "SOLUSDT", "DOGEUSDT", "PEPEUSDT"]
         "should I sell DOGE",
         "BTC จะขึ้นอีกไหม",
         "Will PEPE pump?",
+        "PEPE ซื้อไหม",
+        "ขายไหม",
+        "ถือไหม",
+        "ซื้อมั้ย",
+        "เข้าไหม",
+        "ราคาขึ้นไหม",
+        "ลงไหม",
+        "ร่วงไหม",
+        "พุ่งไหม",
+        "ไปต่อไหม",
+        "is pepe a good buy",
+        "buy now?",
+        "can I buy",
+        "should we buy",
+        "prediction for BTC",
+        "forecast",
+        "bullish?",
+        "bearish?",
+        "will btc hit 100k",
+        "is it safe to buy",
     ],
 )
 def test_advice_examples(msg):
@@ -88,3 +108,19 @@ def test_find_symbol_variants():
 def test_find_symbol_no_substring_match():
     assert find_symbol("solution", SYMS) is None
     assert find_symbol("เรื่องอื่น", SYMS) is None
+
+
+@pytest.mark.parametrize(
+    "msg,page_alert,expected",
+    [
+        ("ตอนนี้มีอะไรผิดปกติบ้าง", False, "overview"),
+        ("pump and dump คืออะไร", False, "learn"),
+        ("PEPE เคยถูกเตือนบ่อยไหม", False, "coin"),
+        ("อธิบายการเตือนนี้ให้หน่อย", True, "alert"),
+        ("คะแนนคืออะไร", False, "learn"),
+        ("ทำไมถึงเตือนผิด", False, "learn"),
+        ("เข้าใจไหม", False, "other"),
+    ],
+)
+def test_non_advice_not_swallowed(msg, page_alert, expected):
+    assert classify(msg, SYMS, page_alert=page_alert)[0] == expected
