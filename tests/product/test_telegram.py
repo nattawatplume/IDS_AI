@@ -581,6 +581,13 @@ def test_web_watchlist_reaches_the_server_and_section_is_thai(tmp_path):
         assert needle in html, needle
     assert 'id="tg-section" class="tg-section" aria-labelledby="tg-title" hidden' in html
     assert "isTelegramLink(url)" in js  # only a Telegram link is ever shown
+    # the assistant's example question "ควรซื้อ {coin} ไหม" is the user asking (the server answers
+    # it with the no-advice template), so the chat section is checked on its own: the chip only
+    start = js.index("// ---- chat")
+    end = js.index("// ---- /chat", start)
+    chat, js = js[start:end], js[:start] + js[end:]
+    assert chat.count("ควรซื้อ") == 1 and "`ควรซื้อ ${chatBase(c.symbol)} ไหม`" in chat
+    assert "ควรขาย" not in chat and "ความน่าจะเป็น" not in chat
     for word in ("ควรซื้อ", "ควรขาย", "ความน่าจะเป็น"):
         assert word not in html and word not in js
     node = shutil.which("node")

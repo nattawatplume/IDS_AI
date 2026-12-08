@@ -1499,6 +1499,16 @@ def cmd_serve(args: argparse.Namespace, cfg: Settings) -> int:
         state.news = NewsService.from_env()  # None without CRYPTOPANIC_TOKEN: no news, no log
         if state.news is not None:
             _say("เปิดป้ายข่าว (CryptoPanic) แล้ว")
+        from idsai.product.chat.provider import ChatProvider
+        from idsai.product.chat.service import ChatLimiter, ChatService
+
+        provider = ChatProvider.from_env()  # None without a key: template answers, never "off"
+        state.chat = ChatService(provider, ChatLimiter())
+        _say(
+            "ผู้ช่วย IDS: คำตอบมาตรฐาน (ไม่มี key)"
+            if provider is None
+            else f"ผู้ช่วย IDS: ใช้ AI ({provider.name})"
+        )
         store.purge_sessions(_now_us())
         app = create_app(state, allowed_hosts=allowed_hosts(host, args.public_host))
         _say(f"เปิดที่ http://{host if ':' not in host else f'[{host}]'}:{port} (กด Ctrl+C เพื่อหยุด)")

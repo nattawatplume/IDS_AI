@@ -2448,8 +2448,9 @@ def test_styles_css_blocks_are_balanced_and_motion_is_top_level():
 
 def test_only_the_allowed_animations_loop():
     # the status orb, the login line and the REC dot in every panel head (0.5 Hz); the boot
-    # spinner is a loading indicator that goes away with the loader, not decoration
-    allowed = (".hud-rec", ".orb", ".boot-spinner")
+    # spinner is a loading indicator that goes away with the loader, not decoration; the chat
+    # button's slow ring and the typing dots are the assistant's (both stop under fx-off)
+    allowed = (".hud-rec", ".orb", ".boot-spinner", ".chat-fab", ".chat-dot")
     for prelude, _, body, _ in _css_blocks(text("styles.css")):
         if re.search(r"animation[^;]*infinite", body):
             assert all(sel.strip().startswith(allowed) for sel in prelude.split(",")), prelude
@@ -4511,3 +4512,380 @@ def test_naming_rule_badge_reads_technique_source():
     js = text("app.js")
     assert "a.technique_source" in js and "กฎระบุเทคนิค" in js
     assert js.count("sourceBadge(a)") == 3  # the definition's use plus card and detail head
+
+
+# ---- the IDS assistant: floating button, panel, per-reply mode badge ----
+
+
+def _chat_section(js: str) -> str:
+    start = js.index("// ---- chat")
+    return js[start : js.index("// ---- /chat", start)]
+
+
+def test_chat_fab_and_panel_exist():
+    html = text("index.html")
+    fab = re.search(r"<button\b[^>]*\bid=\"chat-fab\"[^>]*>", html)
+    assert fab and re.search(r'aria-label="[^"]+"', fab.group(0))
+    assert 'aria-controls="chat-panel"' in fab.group(0) and 'aria-expanded="false"' in fab.group(0)
+    assert re.search(r"\shidden[\s>]", fab.group(0))  # shown by app.js once the app is entered
+    panel = re.search(r"<(?:aside|section|div)\b[^>]*\bid=\"chat-panel\"[^>]*>", html)
+    assert panel and re.search(r"\shidden[\s>]", panel.group(0))
+    for i in ("chat-log", "chat-chips", "chat-form", "chat-input", "chat-send", "chat-close"):
+        assert f'id="{i}"' in html, i
+    log = re.search(r"<div\b[^>]*\bid=\"chat-log\"[^>]*>", html).group(0)
+    assert 'aria-live="polite"' in log
+    assert re.search(r"<textarea\b[^>]*\bid=\"chat-input\"", html)
+    assert re.search(r'<button\b[^>]*id="chat-send"[^>]*type="submit"', html) or re.search(
+        r'<button\b[^>]*type="submit"[^>]*id="chat-send"', html
+    )
+    assert "ผู้ช่วย IDS" in html
+    assert "ข้อมูลนี้ไม่ใช่คำแนะนำการลงทุน · อย่าพิมพ์ข้อมูลส่วนตัว" in html
+    css = text("styles.css")
+    assert "/* chat */" in css
+    chat_css = css[css.index("/* chat */") :]
+    assert ".chat-badge-llm" in chat_css and ".chat-badge-fallback" in chat_css
+    assert "@media (max-width: 719px)" in chat_css  # the full-screen bottom sheet
+    assert ".fx-off .chat-" in chat_css  # the ลดเอฟเฟกต์ switch stops the chat loops too
+
+
+CHAT_HEAD = r"""
+FakeNode.prototype.focus = function () { document.activeElement = this; };
+const resp = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+let replies = [];
+let cfg = { llm: true, provider: "gemini" };
+const calls = [];
+globalThis.fetch = (path, opts) => {
+  calls.push({ path, opts });
+  if (path === "/api/chat/config") return Promise.resolve(resp(200, cfg));
+  const next = replies.shift();
+  return typeof next === "function" ? next() : Promise.resolve(next);
+};
+const $ = (id) => document.getElementById(id);
+const fire = (n, type, ev) => { for (const f of (n.listeners && n.listeners[type]) || []) f(ev); };
+const has = (cls) => (n) => n.classList.contains(cls);
+const inLog = (cls) => walk($("chat-log"), has(cls));
+const chatCalls = () => calls.filter((c) => c.path === "/api/chat");
+const reply = (o) => resp(200, { reply: "ตอบ", mode: "llm", intent: "general", sources: [], ...o });
+$("chat-panel").hidden = true;
+$("chat-fab").hidden = true;
+m.setMe({ username: "u", role: "viewer", auth_enabled: true });
+m.setView("app");
+m.setRoute("home");
+location.hash = "#/home";
+m.bindChat();
+m.chatSync();
+const run = (f) => f().then(() => console.log("ok"), (e) => { console.error(e); process.exit(1); });
+"""  # noqa: E501
+
+CHAT_OPEN_BODY = r"""
+run(async () => {
+  const fab = $("chat-fab"), panel = $("chat-panel"), input = $("chat-input");
+  assert.strictEqual(fab.hidden, false, "shown in the app");
+  fab.click();
+  assert.strictEqual(panel.hidden, false);
+  assert.strictEqual(document.activeElement, input);
+  assert.strictEqual(fab.getAttribute("aria-expanded"), "true");
+  await tick(); await tick();
+  assert.strictEqual($("chat-status").textContent, "เชื่อมต่อ AI แล้ว");
+  const esc = { key: "Escape", preventDefault() { this.prevented = true; } };
+  assert.strictEqual(m.onChatKey(esc), true);
+  assert.ok(esc.prevented);
+  assert.strictEqual(panel.hidden, true);
+  assert.strictEqual(fab.hidden, false);
+  assert.strictEqual(fab.getAttribute("aria-expanded"), "false");
+  assert.strictEqual(document.activeElement, fab);
+  assert.strictEqual(m.onChatKey({ key: "Escape", preventDefault() {} }), false, "closed: not ours");
+  // the close button, and the config line without a key
+  cfg = { llm: false, provider: null };
+  fab.click();
+  await tick(); await tick();
+  assert.strictEqual($("chat-status").textContent, "ใช้คำตอบมาตรฐาน (ยังไม่ได้ตั้ง key)");
+  $("chat-close").click();
+  assert.strictEqual(panel.hidden, true);
+  assert.strictEqual(document.activeElement, fab);
+  // never on the sign-in page; an open panel closes and the talk is forgotten
+  fab.click();
+  m.renderChatMessage({ role: "user", text: "ลับ" });
+  m.setRoute("login");
+  m.chatSync();
+  assert.strictEqual(fab.hidden, true);
+  assert.strictEqual(panel.hidden, true);
+  assert.strictEqual($("chat-log").children.length, 0);
+  // a new alert while the panel is closed lights the dot; opening clears it
+  m.setRoute("home");
+  m.chatSync();
+  m.chatNoteAlert();
+  assert.strictEqual($("chat-fab-dot").hidden, false);
+  fab.click();
+  assert.strictEqual($("chat-fab-dot").hidden, true);
+  m.chatNoteAlert();
+  assert.strictEqual($("chat-fab-dot").hidden, true, "open: already seen");
+});
+"""  # noqa: E501
+
+CHAT_CHIPS_BODY = r"""
+run(async () => {
+  location.hash = "#/alerts/a1";
+  m.getState().alerts.set("a1", { alert_id: "a1", symbol: "PEPEUSDT" });
+  const ctx = m.chatContext();
+  assert.deepStrictEqual(ctx, { alert_id: "a1", symbol: "PEPEUSDT" });
+  const chips = m.chatChips(ctx);
+  assert.strictEqual(chips[0], "อธิบายการเตือนนี้");
+  assert.ok(!chips.includes("เหรียญนี้เคยถูกเตือนบ่อยไหม"));
+  location.hash = "#/home";
+  assert.deepStrictEqual(m.chatContext(), {});
+  assert.deepStrictEqual(m.chatChips({}), ["ตอนนี้มีอะไรผิดปกติบ้าง", "ควรซื้อ PEPE ไหม", "pump and dump คืออะไร"]);
+  m.getState().symbols = ["DOGEUSDT", "BTCUSDT"];
+  m.getState().checkSymbol = "DOGEUSDT";
+  location.hash = "#/check";
+  assert.deepStrictEqual(m.chatContext(), { symbol: "DOGEUSDT" });
+  assert.deepStrictEqual(m.chatChips(m.chatContext()), [
+    "เหรียญนี้เคยถูกเตือนบ่อยไหม", "ตอนนี้มีอะไรผิดปกติบ้าง", "ควรซื้อ DOGE ไหม", "pump and dump คืออะไร"]);
+  // the panel draws them as buttons; a click asks that question
+  location.hash = "#/home";
+  $("chat-fab").click();
+  const buttons = $("chat-chips").children;
+  assert.deepStrictEqual(buttons.map((b) => b.textContent), m.chatChips({}));
+  assert.ok(buttons.every((b) => b.tagName === "BUTTON"));
+  replies = [reply({})];
+  buttons[0].click();
+  await tick(); await tick();
+  assert.strictEqual(JSON.parse(chatCalls()[0].opts.body).message, "ตอนนี้มีอะไรผิดปกติบ้าง");
+});
+"""  # noqa: E501
+
+CHAT_BADGE_BODY = r"""
+run(async () => {
+  $("chat-fab").click();
+  replies = [reply({ reply: "คะแนน 3.41 สูงกว่าเส้น", mode: "llm" }), reply({ reply: "แม่แบบ", mode: "fallback", intent: "advice" })];
+  await m.sendChat("อธิบาย");
+  await m.sendChat("ควรซื้อไหม");
+  const badges = inLog("chat-badge");
+  assert.deepStrictEqual(badges.map((b) => b.textContent), ["AI", "คำตอบมาตรฐาน"]);
+  assert.ok(badges[0].classList.contains("chat-badge-llm"));
+  assert.ok(badges[1].classList.contains("chat-badge-fallback"));
+  assert.deepStrictEqual(inLog("chat-num").map((n) => n.textContent), ["3.41"]);
+  assert.deepStrictEqual(inLog("chat-user").map((n) => n.textContent), ["อธิบาย", "ควรซื้อไหม"]);
+  // the body: message, the earlier turns (memory only), the page context; nothing about the user
+  const first = JSON.parse(chatCalls()[0].opts.body);
+  const second = JSON.parse(chatCalls()[1].opts.body);
+  assert.deepStrictEqual(Object.keys(first).sort(), ["context", "history", "message"]);
+  assert.deepStrictEqual(first.history, []);
+  assert.deepStrictEqual(second.history, [
+    { role: "user", text: "อธิบาย" }, { role: "assistant", text: "คะแนน 3.41 สูงกว่าเส้น" }]);
+  assert.ok(!chatCalls()[0].opts.body.includes('"u"'));
+  for (let i = 0; i < 5; i += 1) {
+    replies.push(reply({}));
+    await m.sendChat(`ข้อ ${i}`);
+  }
+  const last = JSON.parse(chatCalls()[chatCalls().length - 1].opts.body);
+  assert.strictEqual(last.history.length, 6, "at most 6 turns go back");
+});
+"""  # noqa: E501
+
+CHAT_XSS_BODY = r"""
+run(async () => {
+  $("chat-fab").click();
+  const evil = "<img src=x onerror=1>";
+  replies = [reply({ reply: evil, sources: [{ kind: "alert", id: "a1", label_th: evil }] })];
+  await m.sendChat(evil);
+  assert.strictEqual(walk($("chat-log"), (n) => n.tagName === "IMG").length, 0);
+  assert.ok(inLog("chat-bot")[0].textContent.includes(evil));
+  assert.strictEqual(inLog("chat-user")[0].textContent, evil);
+});
+"""  # noqa: E501
+
+CHAT_SOURCES_BODY = r"""
+run(async () => {
+  $("chat-fab").click();
+  m.getState().symbols = ["PEPEUSDT"];
+  replies = [reply({ sources: [
+    { kind: "alert", id: "a1", label_th: "การเตือน PEPE" },
+    { kind: "check", id: "PEPEUSDT", label_th: "เช็กก่อนซื้อ PEPEUSDT" },
+    { kind: "track", id: "track", label_th: "ผลย้อนหลังของระบบ" },
+    { kind: "other", id: "x", label_th: "อื่นๆ" },
+  ] })];
+  await m.sendChat("ถาม");
+  const links = walk($("chat-log"), (n) => n.tagName === "A");
+  assert.deepStrictEqual(links.map((a) => [a.getAttribute("href"), a.textContent]), [
+    ["#/alerts/a1", "การเตือน PEPE"], ["#/check", "เช็กก่อนซื้อ PEPEUSDT"], ["#/track", "ผลย้อนหลังของระบบ"]]);
+  assert.ok(inLog("chat-sources")[0].textContent.includes("อื่นๆ"), "an unknown kind stays plain text");
+  links[1].click(); // the check page opens on that coin
+  assert.strictEqual(m.getState().checkSymbol, "PEPEUSDT");
+});
+"""  # noqa: E501
+
+CHAT_PENDING_BODY = r"""
+run(async () => {
+  $("chat-fab").click();
+  let release;
+  replies = [() => new Promise((r) => { release = () => r(reply({ reply: "เสร็จ" })); })];
+  const input = $("chat-input"), send = $("chat-send");
+  const enter = () => ({ key: "Enter", shiftKey: false, preventDefault() { this.prevented = true; } });
+  input.value = "ถามหนึ่ง";
+  const e1 = enter();
+  fire(input, "keydown", e1);
+  assert.ok(e1.prevented, "Enter sends, not a newline");
+  await tick();
+  assert.strictEqual(send.disabled, true);
+  assert.strictEqual(input.value, "");
+  input.value = "ถามสอง";
+  fire(input, "keydown", enter());
+  fire($("chat-form"), "submit", enter());
+  await tick();
+  assert.strictEqual(inLog("chat-user").length, 1, "no second bubble while waiting");
+  assert.strictEqual(chatCalls().length, 1);
+  release();
+  await tick(); await tick(); await tick();
+  assert.strictEqual(send.disabled, false);
+  assert.strictEqual(inLog("chat-bot").length, 1);
+  const shift = { key: "Enter", shiftKey: true, preventDefault() { this.prevented = true; } };
+  fire(input, "keydown", shift);
+  assert.ok(!shift.prevented, "Shift+Enter keeps the newline");
+  assert.strictEqual(chatCalls().length, 1);
+  input.value = "   ";
+  fire(input, "keydown", enter());
+  await tick();
+  assert.strictEqual(chatCalls().length, 1, "blank text is not sent");
+});
+"""  # noqa: E501
+
+CHAT_TYPING_BODY = r"""
+run(async () => {
+  $("chat-fab").click();
+  let release;
+  replies = [() => new Promise((r) => { release = () => r(reply({ reply: "มาแล้ว" })); })];
+  const done = m.sendChat("ถาม");
+  await tick();
+  const typing = inLog("chat-typing");
+  assert.strictEqual(typing.length, 1);
+  assert.strictEqual(walk(typing[0], has("chat-dot")).length, 3);
+  release();
+  await done;
+  assert.strictEqual(inLog("chat-typing").length, 0);
+  assert.ok(inLog("chat-bot")[0].textContent.includes("มาแล้ว"));
+});
+"""  # noqa: E501
+
+CHAT_429_BODY = r"""
+run(async () => {
+  $("chat-fab").click();
+  const busy = "ส่งข้อความถี่เกินไป กรุณารอสักครู่แล้วลองใหม่";
+  replies = [
+    resp(429, { detail: busy }),
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    resp(500, { detail: "Internal Server Error" }),
+  ];
+  await m.sendChat("หนึ่ง");
+  await m.sendChat("สอง");
+  await m.sendChat("สาม");
+  const errs = inLog("chat-err").map((n) => n.textContent);
+  assert.deepStrictEqual(errs, [busy, "ส่งข้อความไม่สำเร็จ ลองใหม่อีกครั้ง", "ส่งข้อความไม่สำเร็จ ลองใหม่อีกครั้ง"]);
+  assert.strictEqual($("chat-send").disabled, false);
+  assert.strictEqual(inLog("chat-typing").length, 0);
+  // a failed turn is not sent back as history
+  replies = [reply({})];
+  await m.sendChat("สี่");
+  assert.deepStrictEqual(JSON.parse(chatCalls()[3].opts.body).history, []);
+});
+"""  # noqa: E501
+
+
+def test_chat_open_close_and_escape(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_OPEN_BODY)
+    js = text("app.js")
+    body = _js_function(js, "function onPresenterKey(ev)")
+    assert body.index("onOverlayKey(ev)") < body.index("onChatKey(ev)")
+
+
+def test_chat_chips_follow_page(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_CHIPS_BODY)
+
+
+def test_chat_renders_mode_badge_per_reply(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_BADGE_BODY)
+
+
+def test_chat_no_innerhtml(tmp_path):
+    chat = _chat_section(text("app.js"))
+    for api in ("innerHTML", "outerHTML", "insertAdjacentHTML", "DOMParser"):
+        assert api not in chat, api
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_XSS_BODY)
+
+
+def test_chat_sources_become_links(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_SOURCES_BODY)
+
+
+def test_chat_send_disabled_while_pending(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_PENDING_BODY)
+
+
+def test_chat_shows_typing_then_reply(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_TYPING_BODY)
+
+
+def test_chat_429_shows_thai_message(tmp_path):
+    _run_dom(tmp_path, "false", CHAT_HEAD + CHAT_429_BODY)
+
+
+def test_chat_fields_read_by_app_js_exist(client):
+    cfg = client.get("/api/chat/config").json()
+    assert reads("chatCfg") and reads("chatCfg") <= set(cfg)
+    r = client.post("/api/chat", json={"message": "ตอนนี้มีอะไรผิดปกติบ้าง", "history": []})
+    assert r.status_code == 200
+    body = r.json()
+    assert reads("chatRes") and reads("chatRes") <= set(body)
+    source = {"kind", "id", "label_th"}  # chat.context builds every source with these keys
+    assert all(set(s) == source for s in body["sources"])
+    assert reads("src") and reads("src") <= source
+
+
+def _specificity(sel: str) -> tuple[int, int, int]:
+    sel = re.sub(r"::[\w-]+", " ", sel)
+    ids = len(re.findall(r"#[\w-]+", sel))
+    classes = len(re.findall(r"\.[\w-]+|\[[^\]]+\]|:(?!not\()[\w-]+", sel))
+    tags = len(re.findall(r"(?:^|[\s>+~])([a-z][\w-]*)", sel))
+    return ids, classes, tags
+
+
+def _fab_icon_display(css: str, icon: str, expanded: bool) -> str:
+    """The display that wins for the fab's `icon` (an svg with that class) in the given state."""
+    best = None
+    for n, (prelude, depth, body, _) in enumerate(_css_blocks(css)):
+        if depth or "display" not in body or prelude.startswith("@"):
+            continue
+        for sel in (s.strip() for s in prelude.split(",")):
+            if not sel.startswith(".chat-fab") or "::" in sel or ":hover" in sel:
+                continue
+            open_only = '[aria-expanded="true"]' in sel
+            if open_only and not expanded:
+                continue
+            last = sel.split()[-1] if " " in sel else ""
+            if last not in (f".{icon}", "svg"):
+                continue
+            value = re.search(r"display:\s*([\w-]+)", body).group(1)
+            key = (_specificity(sel), n)
+            if best is None or key > best[0]:
+                best = (key, value)
+    assert best, icon
+    return best[1]
+
+
+def test_chat_fab_shows_one_icon_per_state():
+    css = text("styles.css")
+    assert _fab_icon_display(css, "chat-fab-icon", expanded=False) == "block"
+    assert _fab_icon_display(css, "chat-fab-x", expanded=False) == "none"
+    assert _fab_icon_display(css, "chat-fab-icon", expanded=True) == "none"
+    assert _fab_icon_display(css, "chat-fab-x", expanded=True) == "block"
+    js = text("app.js")
+    assert 'setAttribute("aria-expanded", "true")' in _js_function(js, "function openChat()")
+    assert 'setAttribute("aria-expanded", "false")' in _js_function(js, "function closeChat(")
+
+
+def test_chat_sheet_is_opaque_on_a_phone():
+    css = text("styles.css")
+    chat = css[css.index("/* chat */") :]
+    phone = re.search(r"@media \(max-width: 719px\) \{(.*?)\n\}", chat, re.S).group(1)
+    assert re.search(r"\.chat-panel\s*\{[^}]*background:\s*var\(--hud-bg\)", phone)
+    assert re.search(r"\.chat-panel::after\s*\{[^}]*background:\s*var\(--glass-solid\)", phone)
